@@ -45,7 +45,7 @@ type SubscriptionInfo = {
 type UsageInfo = {
     bots: number;
     conversations: number;
-    windowDays: number;
+    windowDays: number; nextReset?: string;
     maxBots: number;
     maxConversations: number;
 };
@@ -193,7 +193,7 @@ export default function BillingPage() {
                         {(!subscription || subscription.status === "EXPIRED") && (
                             <p>
                                 You’re on the Free plan. Upgrade anytime for more
-                                assistants and conversations.
+                                assistants and AI credits.
                             </p>
                         )}
 
@@ -209,7 +209,7 @@ export default function BillingPage() {
                                 </div>
                                 <div className="rounded-xl border border-border bg-secondary px-4 py-3">
                                     <p className="text-xs text-muted-foreground">
-                                        Conversations (last {usage.windowDays} days)
+                                        AI credits {usage.nextReset ? "· Resets "+new Date(usage.nextReset).toLocaleDateString() : ""}
                                     </p>
                                     <p className="mt-1 text-lg font-semibold">
                                         {usage.conversations.toLocaleString("en-IN")} /{" "}
@@ -297,6 +297,14 @@ export default function BillingPage() {
                 </div>
             ) : (
                 <div className="grid gap-4 md:grid-cols-3">
+                    {subscription?.status==="ACTIVE" && <button className="md:col-span-3 underline" onClick={async()=>{
+                        const planId=subscription.planId==="PRO"?"STARTER":"PRO";
+                        if(!window.confirm("Change to "+planId+"? If immediate adjustment is unavailable, your current plan will end at renewal and you must authorize the new plan."))return;
+                        const r=await fetch("/api/billing/change",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({planId})});
+                        const result=await r.json();
+                        window.alert(result.message||result.error);
+                        window.location.reload();
+                    }}>Change subscription</button>}
                     {plans.map((plan) => {
                         const current = isCurrentPlan(plan.id);
                         return (

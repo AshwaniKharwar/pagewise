@@ -30,7 +30,7 @@ export const PLANS: Plan[] = [
         isPaid: false,
         features: [
             "1 AI assistant",
-            "100 conversations monthly",
+            "100 AI credits monthly",
             "Chat mode",
             "BotWebAI branding",
         ],
@@ -48,7 +48,7 @@ export const PLANS: Plan[] = [
         isPaid: true,
         features: [
             "1 AI assistant",
-            "1,000 conversations / 30 days",
+            "1,000 AI credits monthly",
             "Chat mode",
             "No BotWebAI branding",
             "Email support",
@@ -68,7 +68,7 @@ export const PLANS: Plan[] = [
         isPaid: true,
         features: [
             "2 AI assistants",
-            "2,500 conversations / 30 days",
+            "2,500 AI credits monthly",
             "Chat mode",
             "No BotWebAI branding",
             "Priority support",

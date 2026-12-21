@@ -3,6 +3,7 @@ import logging
 
 from app.db import query
 from app.modules import rag, storage
+from app.modules.billing import maintain
 
 
 async def run():
@@ -13,6 +14,10 @@ async def run():
                     await storage.remove(row["key"])
                 except Exception:
                     logging.warning("File cleanup pending")
+            try:
+                await maintain()
+            except Exception:
+                logging.warning("Billing queue pending")
             if await rag.process():
                 continue
         except Exception:

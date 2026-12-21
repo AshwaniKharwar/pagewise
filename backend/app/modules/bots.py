@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 
 from app.db import query
+from app.modules import plans
 from app.modules.auth import user
 
 router = APIRouter(prefix="/api/bots")
@@ -114,7 +115,10 @@ async def create(body: dict, u=Depends(user)):
         await one("select id from users where id=:i for update", c, i=u["id"])
         if await one("select id from bots where bot_name=:n", c, n=name):
             raise HTTPException(409, "Bot name already taken")
-        if await one("select id from bots where user_id=:u", c, u=u["id"]):
+        plan, _ = await plans.allowance(u["id"], c)
+        if (await one("select count(*) from bots where user_id=:u", c, u=u["id"]))[
+            "count"
+        ] >= plans.plans[plan][0]:
             raise HTTPException(403, "Bot limit reached")
         b = await one(
             "insert into bots(user_id,bot_name,widget_key,settings) values(:u,:n,:k,:s) on conflict do nothing returning *",

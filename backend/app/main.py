@@ -72,3 +72,6 @@ app.include_router(knowledge.router)
 from app.modules import chat
 
 app.include_router(chat.router)
+from app.modules import billing
+
+app.include_router(billing.router)
