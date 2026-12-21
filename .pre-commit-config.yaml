@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: backend
+        name: Ruff
+        entry: uv run --directory backend ruff check
+        language: system
+        pass_filenames: false
+        files: ^backend/.*\.py$

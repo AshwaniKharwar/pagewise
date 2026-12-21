@@ -1,0 +1,28 @@
+import os
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+from psycopg.types.json import Jsonb
+
+url = os.getenv("BOTWEB_DATABASE", "postgresql+psycopg:///botweb_dev")
+engine = (
+    create_async_engine(url, poolclass=NullPool)
+    if os.getenv("BOTWEB_TEST")
+    else create_async_engine(url, pool_pre_ping=True)
+)
+
+
+async def query(sql, conn=None, **params):
+    if conn is None:
+        async with engine.begin() as c:
+            return await query(sql, c, **params)
+    result = await conn.execute(
+        text(sql),
+        {k: Jsonb(v) if isinstance(v, dict) else v for k, v in params.items()},
+    )
+    return [dict(r) for r in result.mappings()] if result.returns_rows else []
+
+
+async def one(sql, conn=None, **params):
+    rows = await query(sql, conn, **params)
+    return rows[0] if rows else None

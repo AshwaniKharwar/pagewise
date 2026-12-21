@@ -1,6 +1,6 @@
 # AI and retrieval
 
-Use the [agreed AI design](../../botwebai/fastapi-migration-plan.md#agreed-ai-design). Keep the Gemini model names configurable. Validate 1,536 output dimensions for both document and query embeddings before indexing. Retain OpenAI as an explicit alternative. Never mix indexes across models.
+Use the [agreed AI design](../../frontend/fastapi-migration-plan.md#agreed-ai-design). Keep the Gemini model names configurable. Validate 1,536 output dimensions for both document and query embeddings before indexing. Retain OpenAI as an explicit alternative. Never mix indexes across models.
 
 ## Index and retrieve
 

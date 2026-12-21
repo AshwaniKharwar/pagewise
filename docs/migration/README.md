@@ -1,6 +1,6 @@
 # BotWebAI migration guide
 
-Move backend behavior from Next.js to one modular FastAPI application managed by uv. Keep Next.js for presentation and use a separate Python worker for knowledge processing. Start with fresh local data and preserve the existing database. The [decision brief](../../botwebai/fastapi-migration-plan.md) records agreed scope.
+Move backend behavior from Next.js to one modular FastAPI application managed by uv. Keep Next.js for presentation and use a separate Python worker for knowledge processing. Start with fresh local data and preserve the existing database. The [decision brief](../../frontend/fastapi-migration-plan.md) records agreed scope.
 
 ## How to use this plan
 

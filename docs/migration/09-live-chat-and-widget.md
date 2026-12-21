@@ -1,6 +1,6 @@
 # Live chat and widget
 
-Keep [widget.js](../../botwebai/public/widget.js) and its embed format. Preserve browser UI, configuration, SSE text, HTTP voice and REST fallback. Check client message names against the [live hub](../../botwebai/lib/live-hub.ts) before switching.
+Keep [widget.js](../../frontend/public/widget.js) and its embed format. Preserve browser UI, configuration, SSE text, HTTP voice and REST fallback. Check client message names against the [live hub](../../frontend/lib/live-hub.ts) before switching.
 
 ## Authorization
 

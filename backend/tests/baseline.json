@@ -1,0 +1,497 @@
+{
+  "GET /api/admin/bots/[botId]/conversations/[visitorId]": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 25.91
+  },
+  "GET /api/admin/bots/[botId]/conversations": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 9.41
+  },
+  "GET /api/admin/bots/[botId]": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 9.98
+  },
+  "PUT /api/admin/bots/[botId]": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.76
+  },
+  "PATCH /api/admin/users/[userId]/plan": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 8.04
+  },
+  "GET /api/admin/users/[userId]": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 7.54
+  },
+  "DELETE /api/admin/users/[userId]": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.12
+  },
+  "GET /api/admin/users": {
+    "status": 403,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.76
+  },
+  "GET /api/auth/[...auth]": {
+    "status": 200,
+    "shape": "NoneType",
+    "ms": 8.92
+  },
+  "POST /api/auth/[...auth]": {
+    "status": 400,
+    "shape": [
+      "code",
+      "message"
+    ],
+    "ms": 6.64
+  },
+  "GET /api/auth/google-code": {
+    "status": 200,
+    "shape": [
+      "clientId"
+    ],
+    "ms": 4.67
+  },
+  "POST /api/auth/google-code": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.38
+  },
+  "POST /api/auth/otp/signup/request": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 7.97
+  },
+  "POST /api/auth/otp/signup/resend": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 11.97
+  },
+  "POST /api/auth/otp/signup/verify": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.63
+  },
+  "DELETE /api/avatar": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.03
+  },
+  "POST /api/avatar/upload": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.56
+  },
+  "POST /api/billing/cancel": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.93
+  },
+  "GET /api/billing/history": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.06
+  },
+  "GET /api/billing": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.77
+  },
+  "POST /api/bots/[id]/api-key/regenerate": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 10.6
+  },
+  "GET /api/bots/[id]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 9.67
+  },
+  "PUT /api/bots/[id]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.24
+  },
+  "DELETE /api/bots/[id]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.41
+  },
+  "GET /api/bots/api-keys": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.27
+  },
+  "GET /api/bots/check-name/[botName]": {
+    "status": 200,
+    "shape": [
+      "available"
+    ],
+    "ms": 9.85
+  },
+  "GET /api/bots": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 12.13
+  },
+  "POST /api/bots": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 3.45
+  },
+  "OPTIONS /api/chat/[botId]": {
+    "status": 204,
+    "shape": "text",
+    "ms": 9.95
+  },
+  "GET /api/chat/[botId]": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.21
+  },
+  "GET /api/chat/admin/[botId]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 8.32
+  },
+  "GET /api/chat/admin/[botId]/visitors/[visitorId]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 9.93
+  },
+  "OPTIONS /api/chat": {
+    "status": 204,
+    "shape": "text",
+    "ms": 4.46
+  },
+  "POST /api/chat": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 3.58
+  },
+  "OPTIONS /api/chat/visitor/register": {
+    "status": 204,
+    "shape": "text",
+    "ms": 9.75
+  },
+  "POST /api/chat/visitor/register": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 3.04
+  },
+  "OPTIONS /api/chat/voice": {
+    "status": 204,
+    "shape": "text",
+    "ms": 10.7
+  },
+  "POST /api/chat/voice": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 9.72
+  },
+  "POST /api/contact": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.08
+  },
+  "POST /api/create-order": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.95
+  },
+  "GET /api/knowledge/[id]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 10.0
+  },
+  "DELETE /api/knowledge/[id]": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.05
+  },
+  "POST /api/knowledge/clear": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.44
+  },
+  "POST /api/knowledge/import": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.44
+  },
+  "GET /api/knowledge/status": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 8.11
+  },
+  "POST /api/knowledge/sync": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.43
+  },
+  "POST /api/knowledge/upload": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 7.85
+  },
+  "POST /api/knowledge/url/discover": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.97
+  },
+  "POST /api/knowledge/url": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 8.51
+  },
+  "POST /api/knowledge/url/save-batch": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.4
+  },
+  "POST /api/knowledge/url/scrape-batch": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.74
+  },
+  "GET /api/live/owner-token": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 10.95
+  },
+  "OPTIONS /api/live/rooms/[roomId]/accept": {
+    "status": 204,
+    "shape": "text",
+    "ms": 13.17
+  },
+  "POST /api/live/rooms/[roomId]/accept": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 8.28
+  },
+  "OPTIONS /api/live/rooms/[roomId]/expire": {
+    "status": 204,
+    "shape": "text",
+    "ms": 12.36
+  },
+  "POST /api/live/rooms/[roomId]/expire": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 20.52
+  },
+  "OPTIONS /api/live/rooms/[roomId]/messages": {
+    "status": 204,
+    "shape": "text",
+    "ms": 13.91
+  },
+  "POST /api/live/rooms/[roomId]/messages": {
+    "status": 400,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.03
+  },
+  "OPTIONS /api/live/rooms/[roomId]": {
+    "status": 204,
+    "shape": "text",
+    "ms": 11.57
+  },
+  "GET /api/live/rooms/[roomId]": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.97
+  },
+  "OPTIONS /api/live/rooms/[roomId]/suggest": {
+    "status": 204,
+    "shape": "text",
+    "ms": 11.93
+  },
+  "POST /api/live/rooms/[roomId]/suggest": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 13.13
+  },
+  "OPTIONS /api/live/rooms/[roomId]/typing": {
+    "status": 204,
+    "shape": "text",
+    "ms": 10.72
+  },
+  "POST /api/live/rooms/[roomId]/typing": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.4
+  },
+  "OPTIONS /api/live/rooms": {
+    "status": 204,
+    "shape": "text",
+    "ms": 5.24
+  },
+  "POST /api/live/rooms": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 4.26
+  },
+  "GET /api/live/rooms": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 5.55
+  },
+  "GET /api/live/ws": {
+    "status": 501,
+    "shape": [
+      "error",
+      "hint"
+    ],
+    "ms": 43.63
+  },
+  "GET /api/sentry-example-api": {
+    "status": 500,
+    "shape": "text",
+    "ms": 53.83
+  },
+  "POST /api/verify-payment": {
+    "status": 401,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.01
+  },
+  "POST /api/webhooks/razorpay": {
+    "status": 200,
+    "shape": [
+      "received"
+    ],
+    "ms": 137.11
+  },
+  "OPTIONS /api/widget/config/[botName]": {
+    "status": 204,
+    "shape": "text",
+    "ms": 8.1
+  },
+  "GET /api/widget/config/[botName]": {
+    "status": 404,
+    "shape": [
+      "error"
+    ],
+    "ms": 6.18
+  },
+  "OPTIONS /api/widget/widget.js": {
+    "status": 204,
+    "shape": "text",
+    "ms": 5.84
+  },
+  "GET /api/widget/widget.js": {
+    "status": 200,
+    "shape": "text",
+    "ms": 5.0
+  }
+}

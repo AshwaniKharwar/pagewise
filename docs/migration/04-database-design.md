@@ -1,6 +1,6 @@
 # Database design
 
-Start with a blank local PostgreSQL database. Read the [14 Prisma models](../../botwebai/prisma/schema.prisma) for business rules. Do not import existing rows or run destructive resets. Use SQLAlchemy 2, async Psycopg 3 and Alembic.
+Start with a blank local PostgreSQL database. Read the [14 Prisma models](../../frontend/prisma/schema.prisma) for business rules. Do not import existing rows or run destructive resets. Use SQLAlchemy 2, async Psycopg 3 and Alembic.
 
 | Current models | Proposed tables | Required checks |
 |---|---|---|

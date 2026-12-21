@@ -1,16 +1,16 @@
 # Current architecture
 
-The [Next.js project](../../botwebai/package.json) combines presentation, API handlers and server libraries. Source links throughout this guide describe the pre-migration tree. Refresh them or pin them to the baseline revision when the frontend moves.
+The [Next.js project](../../frontend/package.json) combines presentation, API handlers and server libraries. Source links throughout this guide describe the pre-migration tree. Refresh them or pin them to the baseline revision when the frontend moves.
 
 | Journey | Entry point | Current dependency to replace |
 |---|---|---|
-| Sign in | [React auth client](../../botwebai/lib/auth-client.ts) | Better Auth session cache, popup and cookie redirects |
-| Create bot | [Bot API](../../botwebai/app/api/bots/route.ts) | Prisma, plan checks, bot name uniqueness |
-| Teach bot | [URL review](../../botwebai/components/UrlKnowledgeFlow.tsx) | HTTP and Chromium scraping, per-source indexing during save |
-| Ask a question | [Chat handler](../../botwebai/app/api/chat/route.ts) | Gemini, hybrid retrieval, streamed response |
-| Human support | [Live hub](../../botwebai/lib/live-hub.ts) | Process-local room membership, typing and notifications |
-| Pay | [Billing](../../botwebai/lib/billing.ts) | Razorpay callbacks, payment and access records |
-| Administer users | [Admin policy](../../botwebai/lib/admin.ts) | Fixed email checks in client and server |
+| Sign in | [React auth client](../../frontend/lib/auth-client.ts) | Better Auth session cache, popup and cookie redirects |
+| Create bot | [Bot API](../../frontend/app/api/bots/route.ts) | Prisma, plan checks, bot name uniqueness |
+| Teach bot | [URL review](../../frontend/components/UrlKnowledgeFlow.tsx) | HTTP and Chromium scraping, per-source indexing during save |
+| Ask a question | [Chat handler](../../frontend/app/api/chat/route.ts) | Gemini, hybrid retrieval, streamed response |
+| Human support | [Live hub](../../frontend/lib/live-hub.ts) | Process-local room membership, typing and notifications |
+| Pay | [Billing](../../frontend/lib/billing.ts) | Razorpay callbacks, payment and access records |
+| Administer users | [Admin policy](../../frontend/lib/admin.ts) | Fixed email checks in client and server |
 
 ## Baseline evidence
 
