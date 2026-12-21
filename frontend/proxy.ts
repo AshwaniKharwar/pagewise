@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionCookie } from "better-auth/cookies";
 
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
-    const sessionCookie = getSessionCookie(request);
+    const sessionCookie = request.cookies.get("botweb_session");
 
     // Protect dashboard and admin routes
     if (pathname.startsWith("/dashboard") || pathname.startsWith("/admin")) {

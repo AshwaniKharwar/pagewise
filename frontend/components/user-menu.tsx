@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useSession, signOut } from "@/lib/auth-client";
-import { isAdminEmail } from "@/lib/admin";
 import { Button } from "@/components/ui/button";
 import { LayoutDashboard, LogOut, Shield } from "lucide-react";
 
@@ -95,16 +94,16 @@ export function UserMenu() {
             <button
               onClick={() => {
                 setOpen(false);
-                router.push(isAdminEmail(email) ? "/admin" : "/dashboard");
+                router.push(session?.user.role !== "USER" ? "/admin" : "/dashboard");
               }}
               className="flex items-center gap-2 w-full rounded-lg px-3 py-2 text-sm hover:bg-muted transition-colors text-left"
             >
-              {isAdminEmail(email) ? (
+              {session?.user.role !== "USER" ? (
                 <Shield className="h-4 w-4" />
               ) : (
                 <LayoutDashboard className="h-4 w-4" />
               )}
-              {isAdminEmail(email) ? "Admin" : "Dashboard"}
+              {session?.user.role !== "USER" ? "Admin" : "Dashboard"}
             </button>
             <button
               onClick={async () => {

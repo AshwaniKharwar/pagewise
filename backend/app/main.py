@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
 from app.db import one
 
 app = FastAPI(title="BotWebAI")
@@ -21,3 +22,24 @@ async def invalid(request, exc):
 @app.get("/api/health")
 async def health():
     return await one("select true as healthy")
+
+
+from app.modules import auth
+
+
+@app.middleware("http")
+async def csrf(request, call_next):
+    path = request.url.path
+    if (
+        request.method not in ("GET", "HEAD", "OPTIONS")
+        and (path.startswith("/api/auth/") or "botweb_session" in request.cookies)
+        and request.headers.get("origin") != auth.origin
+    ):
+        return JSONResponse({"error": "Invalid origin"}, 403)
+    return await call_next(request)
+
+
+app.include_router(auth.router)
+from app.modules import bots
+
+app.include_router(bots.router)

@@ -2,6 +2,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async rewrites(){return {beforeFiles:process.env.LOCAL_FASTAPI==="1" ? [{source:"/api/:path*",destination:"http://127.0.0.1:8000/api/:path*"}]:[]}},
   output: "standalone",
   outputFileTracingRoot: process.cwd(),
   images: {

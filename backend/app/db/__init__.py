@@ -1,8 +1,9 @@
 import os
+
+from psycopg.types.json import Jsonb
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
-from psycopg.types.json import Jsonb
 
 url = os.getenv("BOTWEB_DATABASE", "postgresql+psycopg:///botweb_dev")
 engine = (

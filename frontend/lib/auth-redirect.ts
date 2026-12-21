@@ -1,4 +1,3 @@
-import { isAdminEmail } from "@/lib/admin";
 
 /**
  * Full page navigation after auth.
@@ -12,5 +11,5 @@ export function redirectAfterAuth(path = "/dashboard") {
 
 /** Platform admins land on /admin; everyone else on the user dashboard. */
 export function getPostAuthPath(email: string | null | undefined) {
-  return isAdminEmail(email) ? "/admin" : "/dashboard";
+  return email === "ADMIN" || email === "SUPER_ADMIN" ? "/admin" : "/dashboard";
 }

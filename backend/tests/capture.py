@@ -1,6 +1,12 @@
 """Probe an isolated local legacy server without credentials or real input."""
 
-import httpx, re, time, json, pathlib, sys
+import json
+import pathlib
+import re
+import sys
+import time
+
+import httpx
 
 root = pathlib.Path(sys.argv[1])
 out = {}

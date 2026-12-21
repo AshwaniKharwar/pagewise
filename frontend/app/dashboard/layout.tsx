@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient, useSession, signOut } from "@/lib/auth-client";
-import { isAdminEmail } from "@/lib/admin";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WorkspaceRouteContent } from "@/components/RouteTransition";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -43,7 +42,7 @@ export default function DashboardLayout({
         if (isPending) return;
 
         if (session) {
-            if (isAdminEmail(session.user.email) && !isEditPage) {
+            if (session.user.role !== "USER" && !isEditPage) {
                 router.replace("/admin");
             }
             return;
@@ -56,7 +55,7 @@ export default function DashboardLayout({
             if (cancelled) return;
             if (data) {
                 authClient.$store.notify("$sessionSignal");
-                if (isAdminEmail(data.user.email) && !isEditPage) {
+                if (data.user.role !== "USER" && !isEditPage) {
                     router.replace("/admin");
                 }
                 return;
@@ -69,7 +68,7 @@ export default function DashboardLayout({
         };
     }, [session, isPending, router, isEditPage]);
 
-    if (isPending || !session || (isAdminEmail(session.user.email) && !isEditPage)) {
+    if (isPending || !session || (session.user.role !== "USER" && !isEditPage)) {
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="animate-pulse flex items-center gap-2 text-muted-foreground">

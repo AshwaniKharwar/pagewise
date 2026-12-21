@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { authClient, useSession, signOut } from "@/lib/auth-client";
-import { isAdminEmail } from "@/lib/admin";
 import { BrandLogo } from "@/components/BrandLogo";
 import { WorkspaceRouteContent } from "@/components/RouteTransition";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -49,7 +48,7 @@ export default function AdminLayout({
                 return;
             }
 
-            if (!isAdminEmail(current.user.email)) {
+            if (current.user.role === "USER") {
                 router.replace("/dashboard");
                 return;
             }

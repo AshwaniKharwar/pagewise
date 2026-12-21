@@ -44,7 +44,7 @@ export default function LoginPage() {
         setLoading(false);
       } else {
         // Hard navigate so the new session cookie is picked up reliably
-        redirectAfterAuth(getPostAuthPath(email));
+        redirectAfterAuth(getPostAuthPath(result.data?.user?.role));
       }
     } catch {
       setError("Something went wrong. Please try again.");
@@ -61,7 +61,7 @@ export default function LoginPage() {
         onSuccess: async () => {
           // Full reload avoids soft-nav races after Google popup OAuth
           const { data } = await authClient.getSession();
-          redirectAfterAuth(getPostAuthPath(data?.user?.email));
+          redirectAfterAuth(getPostAuthPath(data?.user?.role));
         },
         onError: (message) => {
           setGoogleLoading(false);
