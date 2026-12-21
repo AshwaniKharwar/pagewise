@@ -77,6 +77,8 @@ export default function AdminUserDetailPage({
     const router = useRouter();
     const [data, setData] = useState<AdminUserDetail | null>(null);
     const [loading, setLoading] = useState(true);
+    const [reason,setReason]=useState("");
+    const [expiry,setExpiry]=useState("");
     const [selectedPlan, setSelectedPlan] = useState<PlanId>("FREE");
     const [savingPlan, setSavingPlan] = useState(false);
     const [planMessage, setPlanMessage] = useState<string | null>(null);
@@ -101,7 +103,7 @@ export default function AdminUserDetailPage({
         setSavingPlan(true);
         setPlanMessage(null);
         try {
-            const result = await api.setAdminUserPlan(userId, selectedPlan);
+            const result = await api.setAdminUserPlan(userId, selectedPlan,reason,expiry?new Date(expiry).toISOString():undefined);
             setData({
                 ...data,
                 planId: result.planId,
@@ -179,7 +181,7 @@ export default function AdminUserDetailPage({
             <Card>
                 <CardHeader>
                     <CardTitle>Billing</CardTitle>
-                    <CardDescription>Manually set this user&apos;s plan without Razorpay</CardDescription>
+                    <CardDescription>Complimentary access only. Free revokes the grant. Paid billing stays unchanged.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end">
                     <div className="space-y-2 flex-1">
@@ -198,17 +200,19 @@ export default function AdminUserDetailPage({
                             </SelectContent>
                         </Select>
                     </div>
+                    <label>Reason<input className="block border p-2" value={reason} onChange={e=>setReason(e.target.value)}/></label>
+                    <label>Expires (default 30 days)<input type="datetime-local" className="block border p-2" value={expiry} onChange={e=>setExpiry(e.target.value)}/></label>
                     <Button
                         className="gap-2"
                         onClick={handleSavePlan}
-                        disabled={savingPlan || selectedPlan === planId}
+                        disabled={savingPlan || !reason.trim()}
                     >
                         {savingPlan ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
                         ) : (
                             <Save className="h-4 w-4" />
                         )}
-                        Save plan
+                        Update grant
                     </Button>
                 </CardContent>
                 {planMessage && (

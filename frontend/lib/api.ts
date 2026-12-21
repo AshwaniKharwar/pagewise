@@ -393,10 +393,10 @@ export const api = {
     getAdminUser: (userId: string) => fetchApi(`/api/admin/users/${userId}`),
     deleteAdminUser: (userId: string) =>
         fetchApi(`/api/admin/users/${userId}`, { method: "DELETE" }),
-    setAdminUserPlan: (userId: string, planId: string) =>
+    setAdminUserPlan: (userId: string, planId: string, reason: string, expiresAt?: string) =>
         fetchApi(`/api/admin/users/${userId}/plan`, {
             method: "PATCH",
-            body: JSON.stringify({ planId }),
+            body: JSON.stringify({ planId, reason, expiresAt }),
         }),
     getAdminBot: (botId: string) => fetchApi(`/api/admin/bots/${botId}`),
     updateAdminBot: (botId: string, data: Record<string, unknown>) =>

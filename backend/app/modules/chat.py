@@ -82,6 +82,12 @@ def summary(v):
         createdAt=v["created_at"],
         lastSeenAt=v["updated_at"],
         conversationCount=v.get("count", 0),
+        totalMessages=v.get("count", 0),
+        firstSeenAt=v["created_at"],
+        sessionId=v["profile"].get("sessionId"),
+        isLegacy=False,
+        lastMessageAt=v.get("last") or v["updated_at"],
+        lastMessagePreview=v.get("preview"),
     )
 
 
@@ -97,12 +103,12 @@ async def register(request: Request, body: dict):
     do update set profile=visitors.profile||excluded.profile,updated_at=now() returning *""",
         b=b["id"],
         t=auth.digest(token),
-        p=body.get("profile") or {},
+        p={**(body.get("profile") or {}), "sessionId": body.get("sessionId")},
     )
     return {**summary(v), "credential": ticket(b, v["id"])}
 
 
-fields = 'id,bot_id as "botId",visitor_id as "visitorId",session_id as "sessionId",message,response,created_at as "createdAt"'
+fields = 'id,bot_id as "botId",visitor_id as "visitorId",session_id as "sessionId",message as "userMessage",response as "aiResponse",created_at as "createdAt"'
 
 
 async def history(bot, v, s=None):
@@ -121,10 +127,16 @@ async def history(bot, v, s=None):
 async def visitors(bot: str, u=Depends(auth.user)):
     b = await bots.owned(bot, u, True)
     rows = await query(
-        "select v.*,count(c.id) from visitors v left join conversations c on v.id=c.visitor_id where v.bot_id=:b group by v.id order by v.updated_at desc",
+        "select v.*,count(c.id),max(c.created_at) as last,(array_agg(c.message order by c.created_at desc))[1] as preview from visitors v left join conversations c on v.id=c.visitor_id where v.bot_id=:b group by v.id order by v.updated_at desc",
         b=bot,
     )
-    return dict(bot=await bots.detail(b), visitors=[summary(v) for v in rows])
+    if u["role"] != "USER":
+        await auth.audit("view-conversations", u["id"], bot)
+    legacy = await query(
+        """select 'legacy:'||session_id as id,'Anonymous User' as name,true as "isLegacy",session_id as "sessionId",count(*) as "totalMessages",min(created_at) as "firstSeenAt",max(created_at) as "lastSeenAt",max(created_at) as "lastMessageAt",(array_agg(message order by created_at desc))[1] as "lastMessagePreview" from conversations where bot_id=:b and visitor_id is null group by session_id""",
+        b=bot,
+    )
+    return dict(bot=await bots.detail(b), visitors=[summary(v) for v in rows] + legacy)
 
 
 @router.get("/admin/{bot}/visitors/{vid}")

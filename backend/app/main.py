@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.db import one
-from app.modules import live
+from app.modules import admin, auth, billing, bots, chat, knowledge, live, storage
 
 
 @asynccontextmanager
@@ -44,9 +44,6 @@ async def health():
     return await one("select true as healthy")
 
 
-from app.modules import auth
-
-
 @app.middleware("http")
 async def csrf(request, call_next):
     path = request.url.path
@@ -60,18 +57,15 @@ async def csrf(request, call_next):
 
 
 app.include_router(auth.router)
-from app.modules import bots
 
 app.include_router(bots.router)
-from app.modules import storage
 
 app.include_router(storage.router)
-from app.modules import knowledge
 
 app.include_router(knowledge.router)
-from app.modules import chat
 
 app.include_router(chat.router)
-from app.modules import billing
 
 app.include_router(billing.router)
+
+app.include_router(admin.router)

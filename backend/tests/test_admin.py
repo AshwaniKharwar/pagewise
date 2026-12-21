@@ -1,0 +1,49 @@
+from app.db import one, query
+from app.modules import auth
+
+
+async def test_grant(client, owner):
+    assert (await client.get("/api/admin/users")).status_code == 403
+    await query(
+        "update users set role='ADMIN',mfa='enrolled' where id=:i", i=owner["id"]
+    )
+    target = await one(
+        "insert into users(name,email) values('Receiver',gen_random_uuid()::text) returning id"
+    )
+    path = "/api/admin/users/" + str(target["id"])
+    assert (
+        await client.patch(path + "/access", json={"role": "ADMIN"})
+    ).status_code == 403
+    assert (await client.patch(path + "/plan", json={"planId": "PRO"})).json()[
+        "planId"
+    ] == "PRO"
+    assert (await client.get(path)).json()["grants"][0]["plan"] == "PRO"
+    assert (await client.patch(path + "/plan", json={"planId": "FREE"})).json()[
+        "planId"
+    ] == "FREE"
+    assert (await client.delete(path)).is_success
+    assert (
+        await client.delete("/api/admin/users/" + str(owner["id"]))
+    ).status_code == 403
+    assert await one(
+        "select id from audit where event='delete-user' and actor=:i", i=owner["id"]
+    )
+
+
+async def test_contact(client, monkeypatch):
+    sent = []
+
+    async def fake(*args):
+        sent.append(args)
+
+    monkeypatch.setattr(auth, "mail", fake)
+    assert (await client.post("/api/contact", json={})).status_code == 400
+    assert (
+        await client.post(
+            "/api/contact",
+            json=dict(
+                name="A", email="name@example.com", subject="Test", message="Example"
+            ),
+        )
+    ).is_success
+    assert len(sent) == 1
