@@ -5,6 +5,7 @@ type FetchOptions = RequestInit & {
     params?: Record<string, string>;
 };
 
+export const roomTokens = new Map<string,string>();
 async function fetchApi(endpoint: string, options: FetchOptions = {}) {
     const { params, ...fetchOptions } = options;
 
@@ -21,6 +22,7 @@ async function fetchApi(endpoint: string, options: FetchOptions = {}) {
         headers: {
             "Content-Type": "application/json",
             ...fetchOptions.headers,
+            ...(roomTokens.has(endpoint.split("/")[4]) ? {"X-Room-Credential":roomTokens.get(endpoint.split("/")[4])!}:{}),
         },
     });
 
@@ -29,7 +31,9 @@ async function fetchApi(endpoint: string, options: FetchOptions = {}) {
         throw new Error(error.error || `HTTP ${response.status}`);
     }
 
-    return response.json();
+    const data = await response.json();
+    if (endpoint === "/api/live/rooms" && data?.credential) roomTokens.set(data.id,data.credential);
+    return data;
 }
 
 export const api = {

@@ -1980,6 +1980,7 @@
     const headers = Object.assign({}, baseHeaders || {});
     if (widgetApiKey) {
       headers["X-Widget-Api-Key"] = widgetApiKey;
+      if (liveChat && liveChat.credential) headers["X-Room-Credential"]=liveChat.credential;
       if (visitorProfile && visitorProfile.credential) headers["X-Visitor-Credential"] = visitorProfile.credential;
     }
     return headers;
@@ -2391,7 +2392,7 @@
       }
       ws.send(JSON.stringify({
         type: "hello",
-        role: "visitor",
+        role: "visitor", credential: liveChat.credential,
         botId: botConfig.id,
         roomId: roomId,
         visitorId: visitorProfile.id,
@@ -2669,7 +2670,7 @@
     }
 
     liveChat = {
-      roomId: room.id,
+      roomId: room.id, credential: room.credential,
       status: "waiting",
       ws: null,
       timeoutId: null,

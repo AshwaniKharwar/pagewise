@@ -1,4 +1,5 @@
 "use client";
+import {roomTokens} from "@/lib/api";
 
 import { useCallback, useEffect, useMemo, useRef, useState, use } from "react";
 import Link from "next/link";
@@ -360,7 +361,7 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
       ws.send(
         JSON.stringify({
           type: "hello",
-          role: "visitor",
+          role: "visitor", credential:roomTokens.get(live.roomId),
           botId: botConfig?.id,
           roomId,
           sessionId,

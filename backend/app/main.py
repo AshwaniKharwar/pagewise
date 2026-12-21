@@ -1,10 +1,30 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.db import one
+from app.modules import live
 
-app = FastAPI(title="BotWebAI")
+
+@asynccontextmanager
+async def lifespan(app):
+    async with asyncio.TaskGroup() as tg:
+        task = tg.create_task(live.listener())
+        try:
+            yield
+        finally:
+            task.cancel()
+
+
+app = FastAPI(title="BotWebAI", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware, allow_origins=["*"], allow_headers=["*"], allow_methods=["*"]
+)
+app.include_router(live.router)
 
 
 @app.exception_handler(HTTPException)
