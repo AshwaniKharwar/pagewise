@@ -1,0 +1,8 @@
+@media (width >= 1024px) {
+  .preview {
+    padding: clamp(22px, 4.1vh, 46px) clamp(12px, 1.1vw, 16px) clamp(30px, 5.5vh, 60px);
+    border: 1px solid var(--border);
+    border-radius: 34px;
+    background: var(--secondary);
+  }
+}

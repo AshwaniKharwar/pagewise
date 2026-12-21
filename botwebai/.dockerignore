@@ -1,0 +1,9 @@
+.git
+.next
+node_modules
+.env*
+.cloudrun-env.local.yaml
+*.log
+*.tsbuildinfo
+.DS_Store
+README.md

@@ -1,0 +1,9 @@
+node_modules
+.next
+.env.local
+.env
+.cloudrun-env.local.yaml
+out/
+.commandcode
+# Sentry Config File
+.env.sentry-build-plugin

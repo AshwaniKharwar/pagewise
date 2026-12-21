@@ -1,0 +1,90 @@
+name: Deploy to Cloud Run
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: botwebai-cloud-run-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PROJECT_ID: halogen-episode-504208-e3
+      REGION: asia-south1
+      SERVICE_NAME: botwebai
+      IMAGE_REPOSITORY: asia-south1-docker.pkg.dev/halogen-episode-504208-e3/botwebai/web
+      APP_URL: https://botwebai.com
+      APP_SECRET: botwebai-env-prod
+      RUNTIME_SERVICE_ACCOUNT: botwebai-run@halogen-episode-504208-e3.iam.gserviceaccount.com
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+      NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ vars.NEXT_PUBLIC_RAZORPAY_KEY_ID }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check public build settings
+        run: |
+          : "${NEXT_PUBLIC_GOOGLE_CLIENT_ID:?Set NEXT_PUBLIC_GOOGLE_CLIENT_ID repository variable}"
+          : "${NEXT_PUBLIC_RAZORPAY_KEY_ID:?Set NEXT_PUBLIC_RAZORPAY_KEY_ID repository variable}"
+
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: projects/583305535526/locations/global/workloadIdentityPools/github-deploy/providers/github-main
+          service_account: botwebai-cloud-run-deploy@halogen-episode-504208-e3.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          image="${IMAGE_REPOSITORY}:${GITHUB_SHA}"
+          docker build \
+            --build-arg NEXT_PUBLIC_APP_URL="$APP_URL" \
+            --build-arg NEXT_PUBLIC_GOOGLE_CLIENT_ID="$NEXT_PUBLIC_GOOGLE_CLIENT_ID" \
+            --build-arg NEXT_PUBLIC_RAZORPAY_KEY_ID="$NEXT_PUBLIC_RAZORPAY_KEY_ID" \
+            --tag "$image" \
+            botwebai
+          docker push "$image"
+
+      - name: Deploy and verify service
+        run: |
+          image="${IMAGE_REPOSITORY}:${GITHUB_SHA}"
+          env_vars="APP_URL=${APP_URL}"
+          args=(
+            --project "$PROJECT_ID"
+            --region "$REGION"
+            --image "$image"
+            --service-account "$RUNTIME_SERVICE_ACCOUNT"
+            --port 8080
+            --cpu 2
+            --memory 4Gi
+            --concurrency 80
+            --min-instances 1
+            --max-instances 1
+            --timeout 3600
+            --execution-environment gen2
+            --session-affinity
+            --no-invoker-iam-check
+            --set-secrets "/secrets/app-env=${APP_SECRET}:latest"
+            --set-env-vars "$env_vars"
+            --clear-cloudsql-instances
+          )
+          gcloud run deploy "$SERVICE_NAME" "${args[@]}"
+          url="$(gcloud run services describe "$SERVICE_NAME" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+          curl --fail --location --retry 5 --retry-delay 5 --max-time 30 "$url/" --output /dev/null
+          curl --fail --retry 5 --retry-delay 5 --max-time 30 \
+            "$url/api/auth/get-session" --output /dev/null
+          curl --fail --retry 5 --retry-delay 5 --max-time 30 \
+            "$url/api/bots/check-name/cloud-run-healthcheck" --output /dev/null
+          echo "Cloud Run ready: $url"

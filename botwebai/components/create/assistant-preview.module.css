@@ -1,0 +1,11 @@
+.window {
+  --ss-canvas: var(--card);
+  --ss-chrome: var(--secondary);
+  --ss-line: var(--border);
+  --ss-text-strong: var(--foreground);
+  --ss-radius-window: 1.25rem;
+  --ss-shadow-window: 0 14px 32px -24px var(--foreground);
+
+  height: clamp(22rem, calc(100dvh - 16rem), 35rem);
+  border: 1px solid var(--border);
+}

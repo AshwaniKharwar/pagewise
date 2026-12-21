@@ -1,0 +1,248 @@
+.frame {
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.stage :global(.ss-stage) {
+  --ss-font: var(--font-instrument), system-ui, sans-serif;
+  --ss-ink-1: #e8edff;
+  --ss-ink-3: #e4e7f1;
+  --ss-text: #303653;
+  --ss-text-strong: #202750;
+  --ss-accent-soft: #eaf0ff;
+  --ss-accent-text: #364dbb;
+  overflow: hidden;
+  background: radial-gradient(ellipse 46% 44% at 50% 47%, #a8b7ff70, transparent);
+}
+
+.phone {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  translate: -50% 0;
+  mask-image: linear-gradient(#000 49%, transparent 65%);
+}
+
+.screen {
+  padding: 13px 28px 30px;
+  color: #1c2137;
+}
+
+.title {
+  margin-bottom: 23px;
+  border-bottom: 1px solid #e6e9f2;
+  padding-bottom: 20px;
+  font-size: 34px;
+  font-weight: 760;
+  line-height: 1.15;
+  letter-spacing: -0.038em;
+}
+
+.thread:global(.ss-thread) {
+  --ss-thread-size: 25px;
+  gap: 14px;
+  line-height: 1.37;
+}
+
+.citation:global(.ss-badge) {
+  height: 40px;
+  gap: 9px;
+  margin-top: 14px;
+  padding-inline: 14px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.detail {
+  display: grid;
+  gap: 12px;
+  margin-top: 27px;
+  opacity: 0.6;
+}
+
+.source:global(.ss-badge) {
+  position: absolute;
+  height: 38px;
+  gap: 7px;
+  padding-inline: 10px 12px;
+  border: 1px solid #e8eaf4;
+  background: #fff;
+  box-shadow: 0 10px 24px -11px #30426b88;
+  color: #222842;
+  font-size: 13px;
+  font-weight: 680;
+}
+
+.source:global(.ss-badge) > span:first-child {
+  display: grid;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e3eaff;
+  color: #405bd0;
+}
+
+.website {
+  top: 97px;
+  left: 39px;
+  rotate: -9deg;
+}
+
+.documents {
+  top: 188px;
+  right: 56px;
+  rotate: 9deg;
+}
+
+.documents:global(.ss-badge) > span:first-child {
+  background: #dff6ea;
+  color: #247356;
+}
+
+.logoTile {
+  position: absolute;
+  top: 280px;
+  left: calc(50% - 31px);
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+  rotate: -8deg;
+  border: 1px solid #e5e9f6;
+  border-radius: 21px;
+  background: #fff;
+  box-shadow: 0 12px 24px -12px #30426b8c;
+}
+
+.logo {
+  width: 38px;
+  height: 38px;
+}
+
+.blueDot,
+.yellowDot {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.blueDot {
+  top: 63px;
+  right: 91px;
+  width: 13px;
+  height: 13px;
+  background: #7898ef;
+}
+
+.yellowDot {
+  top: 233px;
+  left: 95px;
+  width: 17px;
+  height: 17px;
+  background: #ffc766;
+}
+
+@container (width < 390px) {
+  /* Reserve the compact art's height before the stage measures the container. */
+  .stage {
+    height: auto !important;
+    aspect-ratio: 350 / 198;
+  }
+
+  .stage :global(.ss-stage[data-layout="wide"]) {
+    visibility: hidden;
+  }
+}
+
+.stage :global(.ss-stage[data-layout="compact"]) {
+  .phone {
+    top: 7px;
+    mask-image: linear-gradient(#000 38%, transparent 47%);
+  }
+
+  .screen {
+    padding-inline: 24px;
+  }
+
+  .title {
+    margin-bottom: 18px;
+    padding-bottom: 16px;
+    font-size: 35px;
+  }
+
+  .thread:global(.ss-thread) {
+    --ss-thread-size: 26px;
+  }
+
+  .source:global(.ss-badge) {
+    height: 32px;
+    gap: 5px;
+    padding-inline: 8px 11px;
+    font-size: 11px;
+  }
+
+  .source:global(.ss-badge) > span:first-child {
+    width: 21px;
+    height: 21px;
+  }
+
+  .source svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .website {
+    top: 60px;
+    left: 9px;
+  }
+
+  .documents {
+    top: 108px;
+    right: 15px;
+  }
+
+  .logoTile {
+    top: 146px;
+    left: calc(50% - 19px);
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+  }
+
+  .logo {
+    width: 27px;
+    height: 27px;
+  }
+
+  .blueDot {
+    top: 31px;
+    right: 59px;
+    width: 9px;
+    height: 9px;
+  }
+
+  .yellowDot {
+    top: 135px;
+    left: 57px;
+    width: 11px;
+    height: 11px;
+  }
+}
+
+@container (width < 320px) {
+  .stage :global(.ss-stage[data-layout="compact"]) {
+    .thread:global(.ss-thread) {
+      --ss-thread-size: 29px;
+    }
+
+    .source:global(.ss-badge) {
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .website {
+      top: 72px;
+    }
+  }
+}

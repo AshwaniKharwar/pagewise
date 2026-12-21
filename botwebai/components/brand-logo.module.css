@@ -1,0 +1,22 @@
+.mark {
+  --logo-detail: color-mix(in srgb, var(--brand) 22%, var(--background));
+
+  display: inline-block;
+  flex-shrink: 0;
+  background-color: var(--brand);
+  /* Keep the three circuit dots in their original positions within the mark. */
+  background-image:
+    radial-gradient(ellipse 3.4% 3.4% at 75.9% 31.4%, var(--logo-detail) 86%, transparent),
+    radial-gradient(ellipse 3.4% 3.4% at 68.9% 45.8%, var(--logo-detail) 86%, transparent),
+    radial-gradient(ellipse 3.4% 3.4% at 77.8% 58.9%, var(--logo-detail) 86%, transparent);
+  mask: url("/logo.png") center / contain no-repeat;
+}
+
+@media (forced-colors: active) {
+  .mark {
+    --logo-detail: Canvas;
+
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
