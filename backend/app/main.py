@@ -49,3 +49,6 @@ app.include_router(storage.router)
 from app.modules import knowledge
 
 app.include_router(knowledge.router)
+from app.modules import chat
+
+app.include_router(chat.router)

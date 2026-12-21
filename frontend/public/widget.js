@@ -1980,6 +1980,7 @@
     const headers = Object.assign({}, baseHeaders || {});
     if (widgetApiKey) {
       headers["X-Widget-Api-Key"] = widgetApiKey;
+      if (visitorProfile && visitorProfile.credential) headers["X-Visitor-Credential"] = visitorProfile.credential;
     }
     return headers;
   }
@@ -2115,6 +2116,7 @@
       const data = await response.json();
       visitorProfile = {
         id: data.id,
+        credential: data.credential,
         name: data.name,
         email: data.email,
         skippedProfile: data.skippedProfile,

@@ -155,3 +155,39 @@ async def process(sid=None):
                     **args,
                 )
     return True
+
+
+async def retrieve(bot, text):
+    import re
+
+    lexical = """select c.content,ts_rank(to_tsvector('simple',c.content),plainto_tsquery('simple',:q)) as score
+    from chunks c join sources s on s.id=c.source_id and c.version=s.active_version
+    where s.bot_id=:b and to_tsvector('simple',c.content) @@ plainto_tsquery('simple',:q) order by score desc limit 5"""
+
+    async def semantic():
+        vec = (await embed([text]))[0]
+        return await query(
+            """select c.content,1-(embedding <=> cast(:v as vector)) as score from chunks c
+        join sources s on s.id=c.source_id and c.version=s.active_version where s.bot_id=:b and model=:m
+        order by embedding <=> cast(:v as vector) limit 5""",
+            v=json.dumps(vec),
+            b=bot,
+            m=model(),
+        )
+
+    searches = [semantic(), query(lexical, b=bot, q=text)]
+    if re.search(r"contact|support|reach|email", text, re.I):
+        searches.append(query(lexical, b=bot, q="contact"))
+    results = await asyncio.gather(*searches, return_exceptions=True)
+    scores = {}
+    if all(isinstance(group, BaseException) for group in results):
+        raise RuntimeError("Search unavailable")
+    for i, group in enumerate(results):
+        if isinstance(group, BaseException):
+            continue
+        for rank, item in enumerate(group):
+            if i == 0 and item["score"] < 0.5:
+                continue
+            t = item["content"]
+            scores[t] = scores.get(t, 0) + 1 / (rank + 1)
+    return sorted(scores, key=scores.get, reverse=True)[:5]
