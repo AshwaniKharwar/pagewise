@@ -1,0 +1,157 @@
+import asyncio
+import io
+import json
+import os
+
+from app.db import engine, one, query
+from app.modules import storage
+
+
+def model():
+    return (
+        os.getenv("EMBEDDING_PROVIDER", "gemini")
+        + ":"
+        + os.getenv(
+            "EMBEDDING_MODEL",
+            "text-embedding-3-small"
+            if os.getenv("EMBEDDING_PROVIDER") == "openai"
+            else "gemini-embedding-001",
+        )
+    )
+
+
+async def embed(texts):
+    provider, name = model().split(":", 1)
+    if provider == "openai":
+        from openai import AsyncOpenAI
+
+        async with AsyncOpenAI() as ai:
+            vectors = [
+                x.embedding
+                for x in (
+                    await ai.embeddings.create(input=texts, model=name, dimensions=1536)
+                ).data
+            ]
+    else:
+        from google import genai
+
+        async with genai.Client().aio as ai:
+            result = await ai.models.embed_content(
+                model=name, contents=texts, config={"output_dimensionality": 1536}
+            )
+            vectors = [x.values for x in result.embeddings]
+    if len(vectors) != len(texts) or any(len(v) != 1536 for v in vectors):
+        raise ValueError("Embedding dimension mismatch")
+    return vectors
+
+
+def extract(kind, data):
+    if kind == "PDF":
+        from pypdf import PdfReader
+
+        return "\n".join(
+            p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages
+        )
+    if kind == "DOCX":
+        from docx import Document
+
+        return "\n".join(p.text for p in Document(io.BytesIO(data)).paragraphs)
+    return data.decode("utf-8-sig")
+
+
+async def enqueue(c, sid, v):
+    return await one(
+        "insert into jobs(source_id,version) values(:i,:v) returning id", c, i=sid, v=v
+    )
+
+
+async def claim(sid=None):
+    async with engine.begin() as c:
+        job = await one(
+            """update jobs set attempts=attempts+1,lease=gen_random_uuid(),due=now()+interval '5 minutes'
+        where id=(select id from jobs where due<=now() and source_id=coalesce(cast(:i as uuid),source_id) order by due limit 1 for update skip locked) returning *""",
+            c,
+            i=sid,
+        )
+        if not job:
+            return
+        source = await one(
+            "update sources set status='PROCESSING' where id=:i and version=:v returning *",
+            c,
+            i=job["source_id"],
+            v=job["version"],
+        )
+        if source:
+            return job, source
+        await query("delete from jobs where id=:i", c, i=job["id"])
+
+
+async def process(sid=None):
+    pair = await claim(sid)
+    if not pair:
+        return False
+    job, s = pair
+    args = dict(i=s["id"], v=s["version"], l=job["lease"])
+    try:
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+        content = s["content"]
+        if s["object_key"]:
+            data = await asyncio.to_thread(
+                storage.operation, "read", s["object_key"], False
+            )
+            content = await asyncio.to_thread(extract, s["kind"], data)
+        pieces = RecursiveCharacterTextSplitter(
+            chunk_size=1000, chunk_overlap=150
+        ).split_text(content)
+        if not pieces:
+            raise ValueError("Empty document")
+        vectors = []
+        for i in range(0, len(pieces), 32):
+            vectors.extend(await embed(pieces[i : i + 32]))
+        async with engine.begin() as c:
+            if not await one(
+                "delete from jobs where source_id=:i and lease=:l returning id",
+                c,
+                **args,
+            ):
+                return True
+            if not await one(
+                "update sources set status='READY',content=:t,active_version=:v where id=:i and version=:v returning id",
+                c,
+                t=content,
+                **args,
+            ):
+                return True
+            await query("delete from chunks where source_id=:i", c, **args)
+            for i, (piece, vec) in enumerate(zip(pieces, vectors, strict=True)):
+                await query(
+                    "insert into chunks values(:i,:v,:n,:t,:m,cast(:vec as vector))",
+                    c,
+                    n=i,
+                    t=piece,
+                    m=model(),
+                    vec=json.dumps(vec, allow_nan=False),
+                    **args,
+                )
+    except Exception as error:
+        retry = job["attempts"] < 3 and not isinstance(error, ValueError)
+        async with engine.begin() as c:
+            sql = (
+                "update jobs set due=now()+make_interval(secs=>:seconds),lease=null"
+                if retry
+                else "delete from jobs"
+            )
+            if await one(
+                sql + " where source_id=:i and lease=:l returning id",
+                c,
+                seconds=10 ** job["attempts"],
+                **args,
+            ):
+                await query(
+                    "update sources set status=:s where id=:i and version=:v",
+                    c,
+                    s="RETRYING" if retry else "FAILED",
+                    **args,
+                )
+    return True

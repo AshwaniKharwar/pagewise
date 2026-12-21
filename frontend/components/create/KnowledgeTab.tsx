@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
     AlertCircle,
     Eye,
@@ -56,6 +56,22 @@ export function KnowledgeTab({
     onDeleteAll,
     onGoToIdentity,
 }: KnowledgeTabProps) {
+    const [progress, setProgress] = useState<Record<string,string>>({});
+    useEffect(() => {
+        if (!botId || !sources.length) return;
+        let active = true;
+        let timer: ReturnType<typeof setTimeout>;
+        async function poll() {
+            const r = await fetch("/api/knowledge/status?botId="+botId);
+            if (!r.ok || !active) return;
+            const rows: {id:string;status:string}[] = (await r.json()).sources ?? [];
+            if (!active) return;
+            setProgress(Object.fromEntries(rows.map(x=>[x.id,x.status])));
+            if (rows.some(x=>!["READY","FAILED"].includes(x.status))) timer=setTimeout(poll,2500);
+        }
+        void poll();
+        return ()=>{active=false;clearTimeout(timer)};
+    },[botId,sources]);
     const [viewingContent, setViewingContent] = useState<{
         name: string;
         content: string;
@@ -109,7 +125,7 @@ export function KnowledgeTab({
             <div className="space-y-3">
                 <Label className="inline-flex items-center gap-1">
                     Upload Files{" "}
-                    <FieldInfo content="Upload PDF or TXT files with your website's content, FAQs, policies or docs. The assistant will use these to answer questions accurately." />
+                    <FieldInfo content="Upload PDF, TXT, Markdown, CSV or DOCX files with your website's content, FAQs, policies or docs. The assistant will use these to answer questions accurately." />
                 </Label>
                 <div className="flex items-center gap-3">
                     <label
@@ -119,12 +135,12 @@ export function KnowledgeTab({
                         }`}
                     >
                         <Upload className="h-4 w-4" />
-                        {uploading ? "Uploading..." : "Upload PDF or TXT file"}
+                        {uploading ? "Uploading..." : "Upload PDF, TXT, Markdown, CSV or DOCX file"}
                     </label>
                     <input
                         id="file-upload"
                         type="file"
-                        accept=".pdf,.txt"
+                        accept=".pdf,.txt,.docx,.md,.csv"
                         className="hidden"
                         onChange={(e) => {
                             const file = e.target.files?.[0];
@@ -175,7 +191,8 @@ export function KnowledgeTab({
                                         <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
                                     )}
                                     <span className="text-sm truncate">
-                                        {source.name}
+                                        {source.name} {progress[source.id]}
+                                        {progress[source.id]==="FAILED" && <button type="button" onClick={async()=>{const r=await fetch("/api/knowledge/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({botId})});if(r.ok)onSourcesChange([...sources])}}>Retry</button>}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-1">

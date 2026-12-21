@@ -46,3 +46,6 @@ app.include_router(bots.router)
 from app.modules import storage
 
 app.include_router(storage.router)
+from app.modules import knowledge
+
+app.include_router(knowledge.router)

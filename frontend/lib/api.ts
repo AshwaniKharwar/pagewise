@@ -60,7 +60,7 @@ export const api = {
         formData.append("file", file);
         formData.append("botId", botId);
 
-        const response = await fetch(`${API_URL}/api/knowledge/upload`, {
+        const response = await fetch(`${API_URL}/api/knowledge/upload?defer=true`, {
             method: "POST",
             credentials: "include",
             body: formData,
@@ -123,7 +123,7 @@ export const api = {
             body: JSON.stringify({ urls }),
         }),
     saveUrlKnowledgeBatch: (botId: string, sources: { name: string; content: string }[]) =>
-        fetchApi("/api/knowledge/url/save-batch", {
+        fetchApi("/api/knowledge/url/save-batch?defer=true", {
             method: "POST",
             body: JSON.stringify({ botId, sources }),
         }),
