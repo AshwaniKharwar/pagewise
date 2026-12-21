@@ -14,7 +14,8 @@ export function isWidgetLogoBlobUrl(url: string | null | undefined): boolean {
     if (!url) return false;
     try {
         const parsed = new URL(url);
-        if (!BLOB_HOST_RE.test(parsed.hostname)) return false;
+        if (parsed.pathname.startsWith("/api/files/widget-logos/")) return true;
+        if (!BLOB_HOST_RE.test(parsed.hostname) && parsed.origin !== process.env.NEXT_PUBLIC_R2_PUBLIC_URL) return false;
         const pathname = decodeURIComponent(parsed.pathname);
         return pathname.startsWith(WIDGET_LOGO_PREFIX) || pathname.includes(WIDGET_LOGO_PREFIX);
     } catch {

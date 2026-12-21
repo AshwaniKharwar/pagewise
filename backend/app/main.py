@@ -43,3 +43,6 @@ app.include_router(auth.router)
 from app.modules import bots
 
 app.include_router(bots.router)
+from app.modules import storage
+
+app.include_router(storage.router)
