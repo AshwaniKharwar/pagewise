@@ -53,8 +53,14 @@ async def test_live(client, bot, monkeypatch):
             servers.append(
                 await asyncio.create_subprocess_exec(
                     sys.executable,
-                    "-m",
-                    "uvicorn",
+                    "-c",
+                    "import uvicorn,asyncio; from app.modules import live; "
+                    + (
+                        "live.listener=lambda: asyncio.sleep(60); "
+                        if port == 18121
+                        else ""
+                    )
+                    + "uvicorn.main()",
                     "app.main:app",
                     "--port",
                     str(port),
@@ -81,7 +87,28 @@ async def test_live(client, bot, monkeypatch):
             await b.send(
                 json.dumps(dict(type="message", roomId=r["id"], content="Hello"))
             )
-            assert json.loads(await a.recv())["message"]["content"] == "Hello"
+            received = json.loads(await a.recv())
+            assert received["message"]["content"] == "Hello"
+            await a.close()
+            await b.send(
+                json.dumps(dict(type="message", roomId=r["id"], content="Missed"))
+            )
+            for _ in range(2):
+                await b.recv()
+            a = await ws(18121)
+            await a.send(
+                json.dumps(
+                    dict(
+                        type="hello",
+                        role="owner",
+                        botId=bot["id"],
+                        token=owner["token"],
+                        cursor=received["cursor"],
+                    )
+                )
+            )
+            assert json.loads(await a.recv())["type"] == "hello-ok"
+            assert json.loads(await a.recv())["message"]["content"] == "Missed"
             await a.close()
             await b.close()
             assert (await client.get(path)).json()["messages"][0]["content"] == "Hello"
@@ -124,12 +151,16 @@ async def test_room_lifecycle(client, bot, monkeypatch):
         path = rooms + "/" + r["id"]
         h = {"X-Room-Credential": r["credential"]}
         if expire:
+            unrelated = r["credential"]
             await query("update rooms set expires=now() where id=:i", i=r["id"])
             assert (await client.get(path, headers=h)).json()["room"][
                 "status"
             ] == "EXPIRED"
             assert (await client.post(path + "/accept")).status_code == 409
             continue
+        assert (
+            await client.get(path, headers={"X-Room-Credential": unrelated})
+        ).status_code == 401
         assert (await client.post(path + "/accept")).is_success
         assert (
             await client.post(path + "/typing", headers=h, json={"isTyping": True})

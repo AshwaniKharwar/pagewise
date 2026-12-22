@@ -33,6 +33,7 @@ async function fetchApi(endpoint: string, options: FetchOptions = {}) {
 
     const data = await response.json();
     if (endpoint === "/api/live/rooms" && data?.credential) roomTokens.set(data.id,data.credential);
+    if (data?.room?.id && data.credential) roomTokens.set(data.room.id, data.credential);
     return data;
 }
 

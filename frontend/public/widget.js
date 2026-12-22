@@ -2402,7 +2402,7 @@
       }
       ws.send(JSON.stringify({
         type: "hello",
-        role: "visitor", credential: liveChat.credential,
+        role: "visitor", credential: liveChat.credential, cursor: liveChat.cursor,
         botId: botConfig.id,
         roomId: roomId,
         visitorId: visitorProfile.id,
@@ -2413,6 +2413,7 @@
     ws.onmessage = function (event) {
       var payload;
       try { payload = JSON.parse(event.data); } catch (_e) { return; }
+      if (liveChat && liveChat.ws === ws && typeof payload.cursor === "number") liveChat.cursor = payload.cursor;
       handleLiveSocketMessage(payload);
     };
 
@@ -2591,7 +2592,9 @@
       );
       if (!res.ok) return;
       const data = await res.json();
-      if (!data.room) return;
+      if (!data.room || !liveChat || liveChat.roomId !== roomId) return;
+      if (data.credential) liveChat.credential = data.credential;
+      if (!liveChat.ws && ["WAITING", "ACTIVE"].includes(data.room.status)) connectLiveSocket(roomId);
       const room = data.room;
 
       if (room.status === "ACTIVE" && liveChat.status === "waiting") {

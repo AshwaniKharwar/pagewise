@@ -83,6 +83,12 @@ msg_cols = 'id,room_id as "roomId",sender,content,created_at as "createdAt"'
 
 
 async def emit(c, record, kind, **data):
+    # Allocate event IDs in commit order within each bot, including concurrent rooms.
+    await query(
+        "select pg_advisory_xact_lock(hashtextextended(:bot,0))",
+        c,
+        bot=str(record["botId"]),
+    )
     await query(
         "insert into events(bot_id,room_id,payload) values(:b,:i,:p)",
         c,
@@ -94,9 +100,30 @@ async def emit(c, record, kind, **data):
 
 
 async def expire():
-    await query(
-        "update rooms set status='EXPIRED',closed=now(),ended='TIMEOUT',updated=now() where status='WAITING' and expires<=now()"
-    )
+    async with engine.begin() as c:
+        rows = await query(
+            """update rooms set status='EXPIRED',closed=now(),ended='TIMEOUT',updated=now()
+        where status='WAITING' and expires<=now() returning id,bot_id""",
+            c,
+        )
+        for row in sorted(rows, key=lambda r: r["bot_id"]):
+            await emit(
+                c,
+                await room_by(row["id"], c),
+                "expired",
+                reason="No agent joined in time.",
+            )
+
+
+async def deadlines():
+    while True:
+        try:
+            await expire()
+        except Exception:
+            import logging
+
+            logging.exception("Room deadline check failed")
+        await asyncio.sleep(1)
 
 
 async def room_by(id, c=None):
@@ -108,7 +135,7 @@ async def room_by(id, c=None):
 
 async def messages(id):
     return await query(
-        "select " + msg_cols + " from messages where room_id=:i order by created_at",
+        "select " + msg_cols + " from messages where room_id=:i order by created_at,id",
         i=id,
     )
 
@@ -187,12 +214,16 @@ async def authorize(req, r):
 async def read(id: str, request: Request):
     await expire()
     r = await room_by(id)
-    await authorize(request, r)
+    role = await authorize(request, r)
+    extra = {}
+    if role == "VISITOR" and r["status"] in ("ACTIVE", "WAITING"):
+        bot = await required("select id,widget_key from bots where id=:i", i=r["botId"])
+        extra["credential"] = chat.ticket(bot, id)
     typing = await one(
         "select coalesce(owner_typing>now(),false) as owner, coalesce(visitor_typing>now(),false) as visitor from rooms where id=:i",
         i=id,
     )
-    return dict(room=r, messages=await messages(id), typing=typing)
+    return dict(room=r, messages=await messages(id), typing=typing, **extra)
 
 
 async def action(id, kind, role, p):
@@ -310,8 +341,17 @@ async def socket(ws: WebSocket):
             chat.validate(b, rid, hello.get("credential"))
         else:
             raise HTTPException(403)
-        cursor = (await required("select coalesce(max(id),0) as n from events"))["n"]
-        await ws.send_json(dict(type="hello-ok", role=role.lower(), roomId=rid))
+        latest = (
+            await required(
+                "select coalesce(max(id),0) as n from events where bot_id=:b", b=b["id"]
+            )
+        )["n"]
+        cursor = hello.get("cursor", latest)
+        if type(cursor) is not int or cursor < 0 or cursor > latest:
+            raise HTTPException(400)
+        await ws.send_json(
+            dict(type="hello-ok", role=role.lower(), roomId=rid, cursor=cursor)
+        )
         task = asyncio.create_task(ws.receive_json())
         wake.set()
         deadline = asyncio.get_running_loop().time() + 1750
@@ -322,6 +362,14 @@ async def socket(ws: WebSocket):
             )
             notice.cancel()
             wake.clear()
+            current_bot = await one(
+                "select * from bots where id=:i and active", i=b["id"]
+            )
+            if not current_bot or current_bot["widget_key"] != b["widget_key"]:
+                raise HTTPException(403)
+            chat.check_origin(current_bot, ws.headers.get("origin"))
+            if rid:
+                chat.validate(current_bot, rid, hello.get("credential"))
             if role == "OWNER" and not await auth.current(ws):
                 raise HTTPException(403)
             if task in done:
@@ -339,13 +387,13 @@ async def socket(ws: WebSocket):
                 elif p["type"] in ("accept", "expire", "message", "typing"):
                     await action(i, p["type"], role, p)
             for row in await query(
-                "select id,payload from events where id>:n and bot_id=:b and room_id=coalesce(cast(:r as uuid),room_id) order by id",
+                "select id,payload from events where id>:n and (payload->>'type'<>'typing' or created_at>now()-interval '4 seconds') and bot_id=:b and room_id=coalesce(cast(:r as uuid),room_id) order by id",
                 n=cursor,
                 b=b["id"],
                 r=rid,
             ):
                 cursor = row["id"]
-                await ws.send_json(row["payload"])
+                await ws.send_json({**row["payload"], "cursor": cursor})
         await ws.close(1000)
     except WebSocketDisconnect:
         pass

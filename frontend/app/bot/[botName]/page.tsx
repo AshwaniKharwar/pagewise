@@ -395,7 +395,8 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
         widgetApiKey: botConfig?.widgetApiKey || undefined,
       });
       const room = data?.room as { status?: string } | undefined;
-      if (!room) return;
+      if (!room || liveRef.current !== live) return;
+      if (!live.ws && (room.status === "ACTIVE" || room.status === "WAITING")) connectLiveSocket(live.roomId);
 
       if (room.status === "ACTIVE" && liveRef.current?.status === "waiting") {
         enterLiveActive();
@@ -416,7 +417,7 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
     } catch {
       /* transient — poll retries */
     }
-  }, [botConfig, enterLiveActive, enterLiveExpired, setOwnerTypingState, syncLiveMessages]);
+  }, [botConfig, connectLiveSocket, enterLiveActive, enterLiveExpired, setOwnerTypingState, syncLiveMessages]);
 
   pollLiveChatRef.current = pollLiveChat;
 

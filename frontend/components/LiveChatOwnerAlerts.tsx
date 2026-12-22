@@ -135,6 +135,7 @@ export function LiveChatOwnerAlerts() {
     const [requestBanner, setRequestBanner] = useState<RequestBanner | null>(null);
     const [messageBanner, setMessageBanner] = useState<MessageBanner | null>(null);
 
+    const cursors = useRef<Record<string, number>>({});
     const tokensRef = useRef<Record<string, string>>({});
     const seenRequestIdsRef = useRef<Set<string>>(loadSeenRequestIds());
     const seenMessageIdsRef = useRef<Set<string>>(new Set());
@@ -398,7 +399,7 @@ export function LiveChatOwnerAlerts() {
                 if (!alive) return;
                 backoffMs = WS_RECONNECT_MIN_MS;
                 try {
-                    ws.send(JSON.stringify({ type: "hello", role: "owner", botId, token }));
+                    ws.send(JSON.stringify({ type: "hello", role: "owner", botId, token, cursor: cursors.current[botId] }));
                 } catch {
                     /* ignore */
                 }
@@ -406,6 +407,7 @@ export function LiveChatOwnerAlerts() {
             ws.onmessage = (event) => {
                 let payload: {
                     type?: string;
+                    cursor?: number;
                     room?: LiveChatRoomDto;
                     message?: LiveChatMessageDto;
                 };
@@ -414,6 +416,7 @@ export function LiveChatOwnerAlerts() {
                 } catch {
                     return;
                 }
+                if (typeof payload?.cursor === "number") cursors.current[botId] = payload.cursor;
                 if (payload?.type === "request" && payload.room) {
                     alertForRequest(payload.room);
                 } else if (payload?.type === "message" && payload.message) {
