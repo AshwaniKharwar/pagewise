@@ -133,3 +133,46 @@ async def test_expired_and_suspended(client, owner):
     await query("update sessions set seen=now() where user_id=:i", i=owner["id"])
     await query("update users set suspended=true where id=:i", i=owner["id"])
     assert (await client.get("/api/bots")).status_code == 401
+
+
+async def test_shared_rate_limit():
+    import asyncio
+    import sys
+
+    import pytest
+    from fastapi import HTTPException
+
+    key = "shared:" + secrets.token_hex(12)
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import asyncio,sys; from app.modules.auth import limit; asyncio.run(limit(sys.argv[1],1))",
+        key,
+    )
+    assert await process.wait() == 0
+    with pytest.raises(HTTPException) as error:
+        await auth.limit(key, 1)
+    assert error.value.status_code == 429
+
+
+async def test_reset_replay_and_audit(client, monkeypatch):
+    p, sent = await register(client, monkeypatch)
+    assert (
+        await client.post("/api/auth/otp/signup/verify", json=dict(**p, otp=sent[-1]))
+    ).status_code == 400
+    login = await client.post("/api/auth/sign-in/email", json=p)
+    uid = login.json()["user"]["id"]
+    cookie = client.cookies["botweb_session"]
+    await query("delete from counters where key=:k", k="wait:" + p["email"])
+    path = "/api/auth/email-otp/"
+    assert (await client.post(path + "request-password-reset", json=p)).is_success
+    body = dict(**p, otp=sent[-1])
+    for expected in (200, 400):
+        assert (
+            await client.post(path + "reset-password", json=body)
+        ).status_code == expected
+    assert (await client.get("/api/bots")).status_code == 401
+    audit = await query("select * from audit where actor=:u", u=uid)
+    assert audit
+    for secret in (cookie, p["password"], *sent):
+        assert secret not in str([(r["event"], r["target"]) for r in audit])
