@@ -22,3 +22,57 @@ async def test_files(client, owner):
     assert (await client.get(link["url"])).content == b"png"
     await client.request("DELETE", "/api/avatar", json=link)
     assert (await client.get(link["url"])).status_code == 404
+
+
+async def test_storage_boundaries(monkeypatch, owner):
+    import io
+
+    import boto3
+
+    from app.modules import storage
+
+    files = {}
+
+    class Store:
+        def put_object(self, Bucket, Key, Body, **kw):
+            files[(Bucket, Key)] = Body
+
+        def get_object(self, Bucket, Key):
+            return {"Body": io.BytesIO(files[(Bucket, Key)])}
+
+        def delete_object(self, Bucket, Key):
+            del files[(Bucket, Key)]
+
+    monkeypatch.setattr(boto3, "client", lambda *a, **k: Store())
+    for name in (
+        "ENDPOINT",
+        "SECRET_ACCESS_KEY",
+        "ACCESS_KEY_ID",
+        "PUBLIC_BUCKET",
+        "PRIVATE_BUCKET",
+    ):
+        monkeypatch.setenv("R2_" + name, name)
+    key = await storage.put(owner["id"], b"doc", "txt")
+    assert ("PRIVATE_BUCKET", key) in files
+    assert storage.operation("read", key, False) == b"doc"
+    await storage.remove(key)
+    assert not files
+
+
+async def test_ownership(client, bot):
+    from app.db import query
+
+    path = "/api/bots/" + bot["id"]
+    assert not (
+        await client.get("/api/bots/check-name/" + bot["botName"].upper())
+    ).json()["available"]
+    assert (await client.get("/api/bots/api-keys")).json()[0]["widgetApiKey"] == bot[
+        "widgetApiKey"
+    ]
+    await query(
+        """with other as (insert into users(name,email)
+        values('Other',gen_random_uuid()::text || '@example.com') returning id)
+        update bots set user_id=(select id from other) where id=:b""",
+        b=bot["id"],
+    )
+    assert (await client.get(path)).status_code == 404

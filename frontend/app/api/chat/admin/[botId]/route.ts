@@ -57,7 +57,7 @@ export async function GET(
             orderBy: { createdAt: "asc" },
         });
 
-        const visitorList = visitors.map((visitor: any) => ({
+        const visitorList = visitors.map((visitor) => ({
             ...buildVisitorSummary(visitor),
             lastMessageAt: visitor.conversations[0]?.createdAt || visitor.lastSeenAt,
             lastMessagePreview: visitor.conversations[0]?.userMessage || null,

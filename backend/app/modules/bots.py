@@ -1,8 +1,12 @@
-from fastapi import APIRouter, Depends
+import re
+import secrets
+from uuid import UUID
 
-from app.db import query
-from app.modules import plans
-from app.modules.auth import user
+from fastapi import APIRouter, Depends, HTTPException
+
+from app.db import engine, one, query, required
+from app.modules import plans, storage
+from app.modules.auth import audit, user
 
 router = APIRouter(prefix="/api/bots")
 
@@ -12,6 +16,8 @@ def view(b):
         **b["settings"],
         "id": b["id"],
         "userId": b["user_id"],
+        "active": b["active"],
+        "preferred": b["preferred"],
         "botName": b["bot_name"],
         "widgetApiKey": b["widget_key"],
         "createdAt": b["created_at"],
@@ -28,16 +34,6 @@ async def listing(u=Depends(user)):
         )
     ]
 
-
-import re
-import secrets
-from uuid import UUID
-
-from fastapi import HTTPException
-
-from app.db import engine, one
-from app.modules import storage
-from app.modules.auth import audit
 
 defaults = dict(
     name="",
@@ -81,7 +77,7 @@ async def owned(id, u, admin=False):
 
 
 async def detail(b):
-    counts = await one(
+    counts = await required(
         'select (select count(*) from conversations where bot_id=:i) as conversations,(select count(*) from visitors where bot_id=:i) as visitors,(select count(*) from sources where bot_id=:i) as "knowledgeSources"',
         i=b["id"],
     )
@@ -89,9 +85,13 @@ async def detail(b):
 
 
 @router.get("/check-name/{name}")
-async def check(name: str):
+async def check(name: str, excludeBotId: UUID | None = None):
     return dict(
-        available=not await one("select id from bots where bot_name=:n", n=slug(name))
+        available=not await one(
+            "select id from bots where bot_name=:n and id is distinct from cast(:e as uuid)",
+            n=slug(name),
+            e=excludeBotId,
+        )
     )
 
 
@@ -116,7 +116,7 @@ async def create(body: dict, u=Depends(user)):
         if await one("select id from bots where bot_name=:n", c, n=name):
             raise HTTPException(409, "Bot name already taken")
         plan, _ = await plans.allowance(u["id"], c)
-        if (await one("select count(*) from bots where user_id=:u", c, u=u["id"]))[
+        if (await required("select count(*) from bots where user_id=:u", c, u=u["id"]))[
             "count"
         ] >= plans.plans[plan][0]:
             raise HTTPException(403, "Bot limit reached")
@@ -150,7 +150,7 @@ async def update(id: UUID, body: dict, u=Depends(user)):
     if await one("select id from bots where bot_name=:n and id<>:i", n=name, i=id):
         raise HTTPException(409, "Name taken")
     return view(
-        await one(
+        await required(
             "update bots set bot_name=:n,settings=settings || :s, updated_at=now() where id=:i returning *",
             n=name,
             s={k: v for k, v in body.items() if k in defaults},
@@ -164,7 +164,7 @@ async def rotate(id: UUID, u=Depends(user)):
     await owned(id, u)
     await audit("rotate", u["id"], id)
     return view(
-        await one(
+        await required(
             "update bots set widget_key=:k,updated_at=now() where id=:i returning *",
             k=secrets.token_urlsafe(32),
             i=id,
@@ -182,6 +182,7 @@ async def delete(id: UUID, u=Depends(user)):
             i=id,
         )
         await query("delete from bots where id=:i", c, i=id)
+    await plans.reconcile(u["id"])
     for f in files:
         await storage.remove(f["key"])
     for field in ("logo", "widgetLogo"):

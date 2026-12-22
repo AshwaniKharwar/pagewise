@@ -2,9 +2,10 @@ import asyncio
 import io
 import json
 import os
+import time
 
-from app.db import engine, one, query
-from app.modules import storage
+from app.db import engine, one, query, required
+from app.modules import storage, usage
 
 
 def model():
@@ -20,18 +21,17 @@ def model():
     )
 
 
-async def embed(texts):
+async def embed(texts, bot=None):
+    started = time.monotonic()
     provider, name = model().split(":", 1)
     if provider == "openai":
         from openai import AsyncOpenAI
 
         async with AsyncOpenAI() as ai:
-            vectors = [
-                x.embedding
-                for x in (
-                    await ai.embeddings.create(input=texts, model=name, dimensions=1536)
-                ).data
-            ]
+            result = await ai.embeddings.create(
+                input=texts, model=name, dimensions=1536
+            )
+            vectors = [x.embedding for x in result.data]
     else:
         from google import genai
 
@@ -39,9 +39,18 @@ async def embed(texts):
             result = await ai.models.embed_content(
                 model=name, contents=texts, config={"output_dimensionality": 1536}
             )
-            vectors = [x.values for x in result.embeddings]
+            vectors = [x.values or [] for x in (result.embeddings or [])]
     if len(vectors) != len(texts) or any(len(v) != 1536 for v in vectors):
         raise ValueError("Embedding dimension mismatch")
+    if bot:
+        await usage.record(
+            bot,
+            "embedding",
+            model(),
+            started,
+            getattr(result, "usage_metadata", None) or getattr(result, "usage", None),
+            items=len(texts),
+        )
     return vectors
 
 
@@ -60,7 +69,7 @@ def extract(kind, data):
 
 
 async def enqueue(c, sid, v):
-    return await one(
+    return await required(
         "insert into jobs(source_id,version) values(:i,:v) returning id", c, i=sid, v=v
     )
 
@@ -91,6 +100,7 @@ async def process(sid=None):
     if not pair:
         return False
     job, s = pair
+    started = time.monotonic()
     args = dict(i=s["id"], v=s["version"], l=job["lease"])
     try:
         from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -108,7 +118,7 @@ async def process(sid=None):
             raise ValueError("Empty document")
         vectors = []
         for i in range(0, len(pieces), 32):
-            vectors.extend(await embed(pieces[i : i + 32]))
+            vectors.extend(await embed(pieces[i : i + 32], s["bot_id"]))
         async with engine.begin() as c:
             if not await one(
                 "delete from jobs where source_id=:i and lease=:l returning id",
@@ -135,6 +145,9 @@ async def process(sid=None):
                     **args,
                 )
     except Exception as error:
+        await usage.record(
+            s["bot_id"], "index-error", model(), started, attempt=job["attempts"]
+        )
         retry = job["attempts"] < 3 and not isinstance(error, ValueError)
         async with engine.begin() as c:
             sql = (
@@ -165,7 +178,7 @@ async def retrieve(bot, text):
     where s.bot_id=:b and to_tsvector('simple',c.content) @@ plainto_tsquery('simple',:q) order by score desc limit 5"""
 
     async def semantic():
-        vec = (await embed([text]))[0]
+        vec = (await embed([text], bot))[0]
         return await query(
             """select c.content,1-(embedding <=> cast(:v as vector)) as score from chunks c
         join sources s on s.id=c.source_id and c.version=s.active_version where s.bot_id=:b and model=:m
@@ -190,4 +203,4 @@ async def retrieve(bot, text):
                 continue
             t = item["content"]
             scores[t] = scores.get(t, 0) + 1 / (rank + 1)
-    return sorted(scores, key=scores.get, reverse=True)[:5]
+    return sorted(scores, key=scores.__getitem__, reverse=True)[:5]

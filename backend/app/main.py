@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import DataError
 
 from app.db import one
 from app.modules import admin, auth, billing, bots, chat, knowledge, live, storage
@@ -29,13 +30,22 @@ app.include_router(live.router)
 
 @app.exception_handler(HTTPException)
 async def failure(request, exc):
-    return JSONResponse(
-        {"error": exc.detail, "message": exc.detail}, status_code=exc.status_code
-    )
+    if request.url.path.startswith("/api/auth/sign-in/"):
+        return JSONResponse(
+            {"code": "AUTH_ERROR", "message": exc.detail}, status_code=exc.status_code
+        )
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
 
 
+@app.exception_handler(DataError)
 @app.exception_handler(RequestValidationError)
 async def invalid(request, exc):
+    if request.url.path == "/api/auth/otp/signup/resend":
+        return JSONResponse({"error": "Restart signup"}, 404)
+    if request.url.path.startswith("/api/auth/sign-in/"):
+        return JSONResponse(
+            {"code": "INVALID_REQUEST", "message": "Invalid request"}, 400
+        )
     return JSONResponse({"error": "Invalid request"}, status_code=400)
 
 
@@ -53,7 +63,17 @@ async def csrf(request, call_next):
         and request.headers.get("origin") != auth.origin
     ):
         return JSONResponse({"error": "Invalid origin"}, 403)
-    return await call_next(request)
+    response = await call_next(request)
+    if request.method == "OPTIONS" and response.status_code == 200:
+        return Response(
+            status_code=204,
+            headers={
+                k: v
+                for k, v in response.headers.items()
+                if k.startswith("access-control-") or k == "vary"
+            },
+        )
+    return response
 
 
 app.include_router(auth.router)

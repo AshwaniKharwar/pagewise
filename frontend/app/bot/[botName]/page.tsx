@@ -113,7 +113,7 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
       const key = `ttw:bot-session:${botName}`;
       let existing = window.sessionStorage.getItem(key);
       if (!existing) {
-        existing = `sess_${Math.random().toString(36).slice(2, 15)}`;
+        existing = `sess_${crypto.randomUUID()}`;
         window.sessionStorage.setItem(key, existing);
       }
       sessionIdRef.current = existing;

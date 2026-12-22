@@ -81,7 +81,7 @@ export async function GET() {
                     createdAt: { gte: since },
                 },
                 _count: { _all: true },
-            }) as Promise<Array<{ botId: string; _count: { _all: number } }>>,
+            }),
         ]);
 
         const conversationBotIds = conversationGroups.map((row) => row.botId);

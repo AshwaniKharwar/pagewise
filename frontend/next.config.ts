@@ -2,11 +2,26 @@ import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  async rewrites(){return {beforeFiles:process.env.LOCAL_FASTAPI==="1" ? [{source:"/api/:path*",destination:"http://127.0.0.1:8000/api/:path*"}]:[]}},
+  async rewrites() {
+    return {
+      beforeFiles:
+        process.env.LOCAL_FASTAPI === "1"
+          ? [
+              {
+                source: "/api/:path*",
+                destination: "http://127.0.0.1:8000/api/:path*",
+              },
+            ]
+          : [],
+    };
+  },
   output: "standalone",
   outputFileTracingRoot: process.cwd(),
   images: {
     remotePatterns: [
+      ...(process.env.NEXT_PUBLIC_R2_PUBLIC_URL
+        ? [new URL("/widget-logos/**", process.env.NEXT_PUBLIC_R2_PUBLIC_URL)]
+        : []),
       {
         protocol: "https",
         hostname: "lh3.googleusercontent.com",
@@ -37,7 +52,6 @@ const nextConfig: NextConfig = {
 
     return config;
   },
-
 };
 
 export default withSentryConfig(nextConfig, {

@@ -25,7 +25,7 @@ with httpx.Client(
                 ("POST", "/api/auth/sign-in/email"),
             ]
         for method, path in probes:
-            for i in range(2):
+            for _i in range(2):
                 start = time.monotonic()
                 r = client.request(
                     method,

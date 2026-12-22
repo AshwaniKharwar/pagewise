@@ -138,7 +138,7 @@ export function RazorpayCheckout({
                 throw new Error("Failed to create monthly subscription");
             }
 
-            const key = (order as any)?.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+            const key = order.keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
             if (!key) {
                 throw new Error("Razorpay key is not configured");
             }

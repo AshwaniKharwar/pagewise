@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app.db import engine, one, query
+from app.db import engine, one, query, required
 from app.modules import auth, plans
 
 router = APIRouter(prefix="/api")
@@ -68,10 +68,10 @@ def serialize(s):
     )
 
 
-async def summary(uid):
+async def summary(uid) -> dict:
     plan, start = await plans.allowance(uid)
     s = await latest(uid)
-    usage = await one(
+    usage = await required(
         """select (select count(*) from bots where user_id=:i) as bots,
     (select count(*) from credits where owner=:i and result is not null and created_at>=:t) as conversations,
     cast(:t as timestamptz)+ interval '1 month' as "nextReset" """,
@@ -144,7 +144,7 @@ async def cancel(u=Depends(auth.user)):
             "subscriptions/" + s["provider_id"] + "/cancel", {"cancel_at_cycle_end": 1}
         )
         async with engine.begin() as c:
-            s = await one(
+            s = await required(
                 "update subscriptions set status='CANCELLED' where id=:i returning *",
                 c,
                 i=s["id"],
@@ -195,7 +195,7 @@ async def order(body: dict, u=Depends(auth.user)):
             raise HTTPException(
                 409, "An existing mandate must be updated from billing."
             )
-        s = await one(
+        s = await required(
             "insert into subscriptions(owner,plan) values(:i,:k) returning *",
             c,
             i=uid,
@@ -262,7 +262,7 @@ async def change(body: dict, u=Depends(auth.user)):
         except HTTPException:
             current = await provider(path)
             if current.get("plan_id") != os.getenv("RAZORPAY_PLAN_STARTER"):
-                raise HTTPException(409, "Review provider status")
+                raise HTTPException(409, "Review provider status") from None
     await cancel(u)
     return {
         "message": "Current access continues until renewal. Authorize the new plan then."

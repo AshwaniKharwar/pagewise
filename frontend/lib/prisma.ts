@@ -41,16 +41,16 @@ function createPrismaClient() {
     if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
         const pool = new pg.Pool({ connectionString: postgresConnectionString(dbUrl), max: 10 });
         const adapter = new PrismaPg(pool);
-        return new (PrismaClient as any)({ adapter });
+        return new PrismaClient({ adapter });
     }
 
-    return new (PrismaClient as any)({ accelerateUrl: dbUrl }).$extends(withAccelerate());
+    return new PrismaClient({ accelerateUrl: dbUrl }).$extends(withAccelerate());
 }
 
-export const prisma = (globalForPrisma.prisma ?? createPrismaClient()) as any;
+export const prisma = (globalForPrisma.prisma ?? createPrismaClient()) as PrismaClientType;
 
 if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = prisma as any;
+    globalForPrisma.prisma = prisma as PrismaClientType;
 }
 
 /** Transient Prisma Accelerate / Prisma Postgres engine failures. */

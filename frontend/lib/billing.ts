@@ -25,7 +25,7 @@ export async function activateSubscriptionForPayment(params: {
     } = params;
     const now = new Date();
 
-    return prisma.$transaction(async (tx: typeof prisma) => {
+    return prisma.$transaction(async (tx) => {
         // The checkout callback and subscription.charged webhook can arrive in
         // either order. Claim the pending payment before extending the plan so
         // only one request applies this charge.
@@ -173,7 +173,7 @@ export async function recordSubscriptionRenewal(params: {
         });
     }
 
-    return prisma.$transaction(async (tx: typeof prisma) => {
+    return prisma.$transaction(async (tx) => {
         const existing = await tx.subscription.findUnique({
             where: { userId },
         });

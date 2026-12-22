@@ -47,3 +47,37 @@ async def test_contact(client, monkeypatch):
         )
     ).is_success
     assert len(sent) == 1
+
+
+async def test_admin_journeys(client, owner, bot):
+    await query(
+        "update users set role='SUPER_ADMIN',mfa='enrolled' where id=:i", i=owner["id"]
+    )
+    path = "/api/admin/bots/" + bot["id"]
+    assert (await client.get(path)).json()["user"]["id"] == str(owner["id"])
+    assert (await client.put(path, json={"name": "Changed"})).json()[
+        "name"
+    ] == "Changed"
+    v = (
+        await client.post(
+            "/api/chat/visitor/register",
+            json=dict(botId=bot["id"], visitorToken="token"),
+        )
+    ).json()
+    assert (await client.get(path + "/conversations")).json()["visitors"][0]["id"] == v[
+        "id"
+    ]
+    assert (await client.get(path + "/conversations/" + v["id"])).json()[
+        "conversations"
+    ] == []
+    other = await one(
+        "insert into users(email,name) values(gen_random_uuid()::text,'target') returning id"
+    )
+    uid = str(other["id"])
+    path = "/api/admin/users/" + uid + "/access"
+    assert (await client.patch(path, json={"role": "ADMIN"})).is_success
+    assert (
+        await client.patch(path, json={"role": "USER", "suspended": True})
+    ).is_success
+    assert (await client.patch(path, json={"role": "SUPER_ADMIN"})).status_code == 403
+    assert (await client.get("/api/sentry-example-api")).status_code == 410

@@ -14,7 +14,7 @@ import {
  * Mirrors the `/api/chat` visitor auth: origin + widget API key (+ visitor match).
  */
 export function authorizeLiveChatVisitor(req: NextRequest, params: {
-    bot: Bot;
+    bot: Pick<Bot, "widgetApiKey" | "allowedOrigin">;
     room: {
         visitorId: string | null;
     };

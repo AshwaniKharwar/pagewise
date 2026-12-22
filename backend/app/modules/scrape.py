@@ -1,5 +1,6 @@
 import asyncio
 import ipaddress
+import os
 import socket
 from urllib.parse import urldefrag, urljoin, urlsplit
 
@@ -25,7 +26,7 @@ async def fetch(url):
             not ipaddress.ip_address(x[4][0]).is_global for x in addresses
         ):
             raise HTTPException(400, "Public websites only")
-        ip = addresses[0][4][0]
+        ip = str(addresses[0][4][0])
         pin = p._replace(
             netloc=("[" + ip + "]" if ":" in ip else ip)
             + (f":{p.port}" if p.port else "")
@@ -54,7 +55,7 @@ async def rendered(url):
     from playwright.async_api import async_playwright
 
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch()
+        browser = await pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL"))
         try:
             page = await browser.new_page(service_workers="block")
 
@@ -98,7 +99,7 @@ async def page(url, discover=False):
             title=soup.title.get_text() if soup.title else url,
             content=trafilatura.extract(str(soup)) or soup.get_text(" ", strip=True),
         )
-    links = [url] + [urljoin(url, a["href"]) for a in soup.select("a[href]")]
+    links = [url] + [urljoin(url, str(a["href"])) for a in soup.select("a[href]")]
     try:
         xml = BeautifulSoup(await fetch(urljoin(url, "/sitemap.xml")), "xml")
         links.extend(tag.text for tag in xml.find_all("loc"))

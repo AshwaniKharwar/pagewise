@@ -6,7 +6,7 @@ interface LoadOptions {
   botId: string;
   filePath?: string;
   content?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export async function loadDocument(options: LoadOptions): Promise<Document[]> {

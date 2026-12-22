@@ -169,11 +169,11 @@ export default function AdminUserDetailPage({
                 </Card>
                 <Card>
                     <CardHeader className="pb-2">
-                        <CardDescription>Conversations (30d)</CardDescription>
+                        <CardDescription>AI credits used</CardDescription>
                         <CardTitle className="text-xl">{usage.conversationCount}</CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs text-muted-foreground">
-                        Rolling {usage.windowDays}-day window
+                        Current billing cycle
                     </CardContent>
                 </Card>
             </div>

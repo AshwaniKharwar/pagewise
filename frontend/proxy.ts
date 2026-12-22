@@ -13,13 +13,6 @@ export async function proxy(request: NextRequest) {
         }
     }
 
-    // Redirect logged-in users away from auth pages
-    if (pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password") {
-        if (sessionCookie) {
-            return NextResponse.redirect(new URL("/dashboard", request.url));
-        }
-    }
-
     return NextResponse.next();
 }
 

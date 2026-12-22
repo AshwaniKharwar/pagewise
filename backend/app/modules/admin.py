@@ -198,7 +198,9 @@ class Contact(BaseModel):
 
 @router.post("/contact")
 async def contact(body: Contact, request: Request):
-    await auth.limit("contact:" + request.client.host, 5)
+    await auth.limit(
+        "contact:" + (request.client.host if request.client else "local"), 5
+    )
     await auth.mail(
         "contact@botwebai.com",
         "BotWebAI contact",

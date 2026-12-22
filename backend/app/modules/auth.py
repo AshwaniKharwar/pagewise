@@ -12,8 +12,10 @@ from cryptography.fernet import Fernet
 from fastapi import APIRouter, HTTPException, Request, Response
 from pwdlib import PasswordHash
 from pydantic import BaseModel, EmailStr
+from pyotp.totp import TOTP
+from starlette.requests import HTTPConnection
 
-from app.db import engine, one, query
+from app.db import engine, one, query, required
 
 router = APIRouter(prefix="/api/auth")
 passwords = PasswordHash.recommended()
@@ -42,7 +44,7 @@ async def audit(event, actor=None, target=None, c=None):
 
 
 async def limit(k, n, seconds=3600):
-    row = await one(
+    row = await required(
         """insert into counters values(:k,1,now()+make_interval(secs=>:s))
     on conflict(key) do update set count=case when counters.expires<=now() then 1 else counters.count+1 end,
     expires=case when counters.expires<=now() then excluded.expires else counters.expires end returning count""",
@@ -64,7 +66,7 @@ async def mail(to, subject, body):
             from pathlib import Path
 
             box = Path(".storage/mail")
-            box.mkdir(mode=0o700, parents=True, exist_ok=True)
+            await asyncio.to_thread(box.mkdir, mode=0o700, parents=True, exist_ok=True)
             with (box / secrets.token_hex()).open("x") as f:
                 os.fchmod(f.fileno(), 0o600)
                 f.write(str(msg))
@@ -183,7 +185,7 @@ async def verify(p: Credentials, request: Request):
                 if not u:
                     raise HTTPException(409, "Account exists")
             else:
-                u = await one(
+                u = await required(
                     "update users set password=:p where email=:e returning *",
                     c,
                     e=email,
@@ -207,7 +209,7 @@ def public(u):
     )
 
 
-async def current(request: Request):
+async def current(request: HTTPConnection):
     token = request.cookies.get("botweb_session")
     if not token:
         return None
@@ -255,12 +257,12 @@ async def login(u, factor, response):
                 s=cipher().encrypt(secret.encode()).decode(),
                 i=u["id"],
             )
-            u = await one("select * from users where id=:i", i=u["id"])
+            u = await required("select * from users where id=:i", i=u["id"])
         secret = cipher().decrypt(u["mfa"].encode()).decode()
         if not factor:
             return dict(challenge=True, setup=secret if u["recovery"] is None else None)
         await limit("factor:" + str(u["id"]), 10, 300)
-        if not pyotp.TOTP(secret).verify(factor):
+        if not TOTP(secret).verify(factor):
             if not await one(
                 """update users set recovery=recovery - cast(:d as text) where id=:i and recovery ? :d returning id""",
                 d=digest(factor),
@@ -293,7 +295,9 @@ async def login(u, factor, response):
 
 @router.post("/sign-in/email")
 async def signin(p: Credentials, request: Request, response: Response):
-    await limit("login:" + request.client.host, 60, 300)
+    await limit(
+        "login:" + (request.client.host if request.client else "local"), 60, 300
+    )
     u = await one("select * from users where email=:e", e=p.email.lower())
     if (
         not u
@@ -316,7 +320,7 @@ async def exchange(body: dict):
 
     if not body.get("code"):
         raise HTTPException(400, "Missing authorization code")
-    async with AsyncOAuth2Client(
+    async with AsyncOAuth2Client(  # pyright: ignore[reportGeneralTypeIssues]
         os.environ["GOOGLE_CLIENT_ID"],
         os.environ["GOOGLE_CLIENT_SECRET"],
         token_endpoint_auth_method="client_secret_post",
@@ -335,7 +339,9 @@ async def social(body: dict, response: Response, request: Request):
     from google.auth.transport.requests import Request as GoogleRequest
     from google.oauth2.id_token import verify_oauth2_token
 
-    await limit("google:" + request.client.host, 30, 300)
+    await limit(
+        "google:" + (request.client.host if request.client else "local"), 30, 300
+    )
     try:
         claims = await asyncio.to_thread(
             verify_oauth2_token,
@@ -346,7 +352,7 @@ async def social(body: dict, response: Response, request: Request):
         if claims.get("email_verified") is not True:
             raise ValueError()
     except (KeyError, ValueError, TypeError):
-        raise HTTPException(401, "Google verification failed")
+        raise HTTPException(401, "Google verification failed") from None
     e = claims["email"].lower()
     sub = claims["sub"]
     u = await one("select * from users where google_id=:s", s=sub)

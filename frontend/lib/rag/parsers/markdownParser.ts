@@ -2,7 +2,7 @@ import { Document } from '@langchain/core/documents';
 
 export function parseMarkdown(
   content: string,
-  metadata: Record<string, any>
+  metadata: Record<string, unknown>
 ): Document[] {
   if (!content || content.trim().length === 0) {
     return [];

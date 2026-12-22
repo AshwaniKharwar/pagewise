@@ -133,7 +133,7 @@ export function needsWidgetApiKeyValidation(params: {
 }
 
 export function validateWidgetApiKey(params: {
-    bot: Bot;
+    bot: Pick<Bot, "widgetApiKey">;
     suppliedKey?: string;
 }) {
     const { bot, suppliedKey } = params;
@@ -210,7 +210,7 @@ export function getClientIp(req: Request | NextRequest) {
         return forwardedFor.split(",")[0].trim();
     }
 
-    return (req as any).ip || null;
+    return (req as NextRequest & {ip?: string}).ip || null;
 }
 
 export function getCountryFromRequest(req: Request | NextRequest, fallbackCountry?: string) {
@@ -327,7 +327,7 @@ export async function upsertVisitor(params: {
     });
 }
 
-export function buildVisitorSummary(visitor: any) {
+export function buildVisitorSummary(visitor: import("@prisma/client").Visitor & {_count?: {conversations: number}}) {
     return {
         id: visitor.id,
         name: visitor.name,

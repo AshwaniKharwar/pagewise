@@ -138,17 +138,17 @@ export async function createLiveChatRoom(params: {
     // forever and the owner Active tab fills with duplicates.
     const priorFilter =
         params.visitorId
-            ? { botId: params.botId, visitorId: params.visitorId, status: { in: ["WAITING", "ACTIVE"] as const } }
+            ? { botId: params.botId, visitorId: params.visitorId, status: { in: ["WAITING", "ACTIVE"] as LiveChatRoomStatusValue[] } }
             : params.sessionId
               ? {
                     botId: params.botId,
                     sessionId: params.sessionId,
                     visitorId: null,
-                    status: { in: ["WAITING", "ACTIVE"] as const },
+                    status: { in: ["WAITING", "ACTIVE"] as LiveChatRoomStatusValue[] },
                 }
               : null;
 
-    let superseded: LiveChatRoomDto[] = [];
+    const superseded: LiveChatRoomDto[] = [];
     if (priorFilter) {
         const prior = await prisma.liveChatRoom.findMany({
             where: priorFilter,

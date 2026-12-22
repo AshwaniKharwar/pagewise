@@ -13,7 +13,7 @@ from fastapi import (
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 
-from app.db import engine, one, query, url
+from app.db import engine, one, query, required, url
 from app.modules import auth, chat, plans, rag
 
 router = APIRouter(prefix="/api")
@@ -27,7 +27,7 @@ async def listener():
                 url.replace("+psycopg", ""), autocommit=True
             ) as conn:
                 await conn.execute("LISTEN live_events")
-                async for notice in conn.notifies():
+                async for _notice in conn.notifies():
                     for event in waiters.copy():
                         event.set()
         except psycopg.Error:
@@ -35,7 +35,7 @@ async def listener():
 
 
 @router.get("/widget/widget.js")
-async def script():
+def script():
     return FileResponse(
         Path(__file__).resolve().parents[3] / "frontend/public/widget.js",
         media_type="application/javascript",
@@ -46,7 +46,7 @@ async def script():
 async def config(name: str, request: Request):
     b = await chat.find(request, dict(botName=name))
     plan, _ = await plans.allowance(b["user_id"])
-    count = await one("select count(*) from sources where bot_id=:i", i=b["id"])
+    count = await required("select count(*) from sources where bot_id=:i", i=b["id"])
     return {
         **{
             k: v
@@ -128,7 +128,17 @@ async def create(body: dict, request: Request):
         "select profile from visitors where id=:i and bot_id=:b", i=vid, b=b["id"]
     )
     async with engine.begin() as c:
-        row = await one(
+        await required("select id from bots where id=:i for update", c, i=b["id"])
+        previous = await query(
+            "update rooms set status='EXPIRED',ended='SYSTEM',closed=now(),updated=now() where bot_id=:b and status in ('WAITING','ACTIVE') and visitor_id is not distinct from cast(:v as uuid) and (visitor_id is not null or session_id=:s) returning id",
+            c,
+            b=b["id"],
+            v=vid,
+            s=body.get("sessionId"),
+        )
+        for prior in previous:
+            await emit(c, await room_by(prior["id"], c), "expired", reason="superseded")
+        row = await required(
             "insert into rooms(bot_id,visitor_id,session_id,visitor_name) values(:b,:v,:s,:n) returning id",
             c,
             b=b["id"],
@@ -257,6 +267,10 @@ async def action(id, kind, role, p):
 
 def endpoint(kind):
     async def handler(id: str, request: Request, body: dict | None = None):
+        if kind in ("accept", "suggest"):
+            await auth.user(request)
+        if kind == "messages" and not (body or {}).get("content"):
+            raise HTTPException(400, "Message required")
         role = await authorize(request, await room_by(id))
         return await action(id, kind, role, body or {})
 
@@ -296,7 +310,7 @@ async def socket(ws: WebSocket):
             chat.validate(b, rid, hello.get("credential"))
         else:
             raise HTTPException(403)
-        cursor = (await one("select coalesce(max(id),0) as n from events"))["n"]
+        cursor = (await required("select coalesce(max(id),0) as n from events"))["n"]
         await ws.send_json(dict(type="hello-ok", role=role.lower(), roomId=rid))
         task = asyncio.create_task(ws.receive_json())
         wake.set()

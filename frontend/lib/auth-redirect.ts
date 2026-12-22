@@ -1,4 +1,3 @@
-
 /**
  * Full page navigation after auth.
  * Soft router.push can race with a freshly set session cookie (especially after
@@ -10,6 +9,6 @@ export function redirectAfterAuth(path = "/dashboard") {
 }
 
 /** Platform admins land on /admin; everyone else on the user dashboard. */
-export function getPostAuthPath(email: string | null | undefined) {
-  return email === "ADMIN" || email === "SUPER_ADMIN" ? "/admin" : "/dashboard";
+export function getPostAuthPath(role: string | null | undefined) {
+  return role === "ADMIN" || role === "SUPER_ADMIN" ? "/admin" : "/dashboard";
 }

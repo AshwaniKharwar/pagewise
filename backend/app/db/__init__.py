@@ -27,3 +27,10 @@ async def query(sql, conn=None, **params):
 async def one(sql, conn=None, **params):
     rows = await query(sql, conn, **params)
     return rows[0] if rows else None
+
+
+async def required(sql, conn=None, **params):
+    row = await one(sql, conn, **params)
+    if row is None:
+        raise LookupError("Database operation returned no record")
+    return row

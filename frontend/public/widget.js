@@ -1491,7 +1491,7 @@
   function getVisitorToken() {
     let token = safeStorageGet("localStorage", storageKeys.visitorToken);
     if (!token) {
-      token = "visitor_" + Math.random().toString(36).substring(2, 15);
+      token = "visitor_" + Array.from(crypto.getRandomValues(new Uint8Array(24)), n => n.toString(16).padStart(2,"0")).join("");
       safeStorageSet("localStorage", storageKeys.visitorToken, token);
     }
     return token;
@@ -1975,6 +1975,16 @@
   function showSuggestions() {
     query("#ttw-suggestions").classList.remove("hidden");
   }
+
+  async function renewVisitorCredential() {
+    if (!visitorProfile || !visitorProfile.id || !botConfig) return;
+    const res = await fetch(backendUrl + "/api/chat/visitor/register", {
+      method:"POST", headers:requestHeaders({"Content-Type":"application/json"}),
+      body: JSON.stringify({botName:botConfig.botName,visitorToken:getVisitorToken(),sessionId:getSessionId()})
+    });
+    if(res.ok)visitorProfile.credential=(await res.json()).credential;
+  }
+  setInterval(function(){if(visitorReady)renewVisitorCredential().catch(function(){});}, 20*60*1000);
 
   function requestHeaders(baseHeaders) {
     const headers = Object.assign({}, baseHeaders || {});

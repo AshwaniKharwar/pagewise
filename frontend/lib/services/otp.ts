@@ -147,7 +147,7 @@ export async function verifySignupOtpAndCreateAccount(params: {
     throw new OtpServiceError("An account with this email already exists", 409);
   }
 
-  const user = await prisma.$transaction(async (tx: typeof prisma) => {
+  const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
       data: {
         name: pending.name,

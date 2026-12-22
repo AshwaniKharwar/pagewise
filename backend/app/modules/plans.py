@@ -1,4 +1,4 @@
-from app.db import one, query
+from app.db import one, query, required
 
 plans = {"FREE": (1, 100, 0), "STARTER": (1, 1000, 999), "PRO": (2, 2500, 1999)}
 
@@ -27,7 +27,7 @@ def catalog(k):
 
 
 async def allowance(uid, c=None):
-    row = await one(
+    row = await required(
         """select u.created_at + make_interval(months=>n) as start from users u, lateral generate_series(0,extract(year from age(now(),u.created_at))::int*12+12) n where u.id=:i and u.created_at+make_interval(months=>n)<=now() order by n desc limit 1""",
         c,
         i=uid,

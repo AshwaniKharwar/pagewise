@@ -56,6 +56,7 @@ export function KnowledgeTab({
     onDeleteAll,
     onGoToIdentity,
 }: KnowledgeTabProps) {
+    const [syncError,setSyncError]=useState("");
     const [progress, setProgress] = useState<Record<string,string>>({});
     useEffect(() => {
         if (!botId || !sources.length) return;
@@ -64,14 +65,23 @@ export function KnowledgeTab({
         async function poll() {
             const r = await fetch("/api/knowledge/status?botId="+botId);
             if (!r.ok || !active) return;
-            const rows: {id:string;status:string}[] = (await r.json()).sources ?? [];
+            const rows: (KnowledgeSource & {status:string})[] = (await r.json()).sources ?? [];
             if (!active) return;
+            if(rows.some(row=>row.status==="READY" && sources.some(x=>x.id===row.id && x.content!==row.content))) onSourcesChange(rows);
             setProgress(Object.fromEntries(rows.map(x=>[x.id,x.status])));
             if (rows.some(x=>!["READY","FAILED"].includes(x.status))) timer=setTimeout(poll,2500);
         }
         void poll();
         return ()=>{active=false;clearTimeout(timer)};
-    },[botId,sources]);
+    },[botId,sources,onSourcesChange]);
+    async function sync(refreshId?:string){
+        setSyncError("");
+        try {
+            const r=await fetch("/api/knowledge/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({botId,refreshId})});
+            if(!r.ok) throw new Error("Sync failed");
+            onSourcesChange([...sources]);
+        }catch{setSyncError("Could not refresh this source. Please try again.")}
+    }
     const [viewingContent, setViewingContent] = useState<{
         name: string;
         content: string;
@@ -163,6 +173,7 @@ export function KnowledgeTab({
                 />
             )}
 
+            {syncError && <p role="alert">{syncError}</p>}
             {sources.length > 0 && (
                 <>
                     <Separator />
@@ -192,7 +203,8 @@ export function KnowledgeTab({
                                     )}
                                     <span className="text-sm truncate">
                                         {source.name} {progress[source.id]}
-                                        {progress[source.id]==="FAILED" && <button type="button" onClick={async()=>{const r=await fetch("/api/knowledge/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({botId})});if(r.ok)onSourcesChange([...sources])}}>Retry</button>}
+                                        {progress[source.id]==="FAILED" && <button type="button" className="ml-2 underline" onClick={()=>void sync()}>Retry</button>}
+                                        {source.type==="URL" && progress[source.id]==="READY" && <button type="button" className="ml-2 underline" onClick={()=>void sync(source.id)}>Refresh</button>}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-1">

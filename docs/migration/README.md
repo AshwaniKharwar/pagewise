@@ -27,6 +27,6 @@ The migration preserves client paths by default. It also changes authentication,
 
 ## Review boundaries
 
-Phases 1–9 cover incremental local implementation and verification. Phase 10 records the intended eventual switch and cleanup. Deployment planning and execution are deferred. The existing automatic build references the current folder name.
+Phases 1–9 cover incremental local implementation and verification. Phase 10 records the intended eventual switch and cleanup. Deployment planning and execution are deferred. The existing automatic build references the former folder name.
 
-This is a design and task list. No runtime, migration, performance or provider test has been executed as part of planning. File layouts, internal table names, the async compatibility mechanism and test harness details are proposed implementation choices.
+The planning chapters record the original design. For the implemented local setup see the [quickstart](../../README.md). The [verification record](14-acceptance-checklist.md) distinguishes local evidence from outstanding checks. The implementation uses async SQLAlchemy Core with parameterized SQL, environment variables and modules under `backend/app/modules`.

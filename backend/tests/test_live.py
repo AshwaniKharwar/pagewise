@@ -90,3 +90,55 @@ async def test_live(client, bot, monkeypatch):
             if s.returncode is None:
                 s.terminate()
             await s.wait()
+
+
+async def test_room_lifecycle(client, bot, monkeypatch):
+    from app.db import query
+
+    cfg = "/api/widget/config/" + bot["botName"]
+    assert not (await client.get(cfg)).json()["liveChatAvailable"]
+
+    async def pro(*a):
+        return "PRO", datetime.now(timezone.utc)
+
+    monkeypatch.setattr(plans, "allowance", pro)
+    await client.put(
+        "/api/bots/" + bot["id"],
+        json={"humanChatEnabled": True, "allowedOrigin": "https://example.com"},
+    )
+    assert (
+        await client.get(cfg, headers={"Origin": "https://wrong.example"})
+    ).status_code == 403
+    assert (
+        await client.get(
+            cfg,
+            headers={
+                "Origin": "https://example.com",
+                "X-Widget-Api-Key": bot["widgetApiKey"],
+            },
+        )
+    ).json()["liveChatAvailable"]
+    rooms = "/api/live/rooms"
+    for expire in (True, False):
+        r = (await client.post(rooms, json={"botId": bot["id"]})).json()
+        path = rooms + "/" + r["id"]
+        h = {"X-Room-Credential": r["credential"]}
+        if expire:
+            await query("update rooms set expires=now() where id=:i", i=r["id"])
+            assert (await client.get(path, headers=h)).json()["room"][
+                "status"
+            ] == "EXPIRED"
+            assert (await client.post(path + "/accept")).status_code == 409
+            continue
+        assert (await client.post(path + "/accept")).is_success
+        assert (
+            await client.post(path + "/typing", headers=h, json={"isTyping": True})
+        ).is_success
+        assert (await client.get(path)).json()["typing"]["visitor"]
+        assert (
+            await client.post(path + "/messages", headers=h, json={"content": "Hello"})
+        ).status_code == 201
+        assert (await client.post(path + "/expire")).is_success
+        assert (
+            await client.post(path + "/messages", headers=h, json={"content": "Late"})
+        ).status_code == 409

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
-from app.db import engine, one, query
+from app.db import engine, one, query, required
 from app.modules import bots, rag, scrape, storage
 from app.modules.auth import limit, user
 
@@ -13,7 +13,7 @@ cols = 'id,name,kind as type,content,status,created_at as "createdAt"'
 
 async def save(bot, name, kind, content, key, defer):
     async with engine.begin() as c:
-        row = await one(
+        row = await required(
             "insert into sources(bot_id,name,kind,content,object_key) values(:i,:n,:k,:t,:o) returning "
             + cols,
             c,
@@ -27,7 +27,7 @@ async def save(bot, name, kind, content, key, defer):
     if defer:
         return dict(**row, jobId=job["id"])
     await rag.process(row["id"])
-    return await one("select " + cols + " from sources where id=:i", i=row["id"])
+    return await required("select " + cols + " from sources where id=:i", i=row["id"])
 
 
 @router.post("/upload", status_code=201)
@@ -103,6 +103,29 @@ async def batch(body: dict, defer: bool = False, u=Depends(user)):
 async def sync(body: dict, u=Depends(user)):
     bot = body.get("botId")
     await bots.owned(bot, u)
+    refresh = body.get("refreshId")
+    if refresh:
+        source = await one(
+            "select * from sources where id=:i and bot_id=:b and kind='URL'",
+            i=refresh,
+            b=bot,
+        )
+        if not source:
+            raise HTTPException(404, "Unknown URL source")
+        await limit("scrape:" + str(u["id"]), 60)
+        page = await scrape.page(source["name"])
+        if not isinstance(page, dict) or not page["content"]:
+            raise HTTPException(400, "No content")
+        async with engine.begin() as c:
+            updated = await one(
+                "update sources set version=version+1,status='PENDING',content=:t where id=:i and content<>:t and status in ('READY','FAILED') returning version",
+                c,
+                t=page["content"],
+                i=refresh,
+            )
+            if updated:
+                await rag.enqueue(c, refresh, updated["version"])
+        return dict(success=True, queued=int(bool(updated)))
     async with engine.begin() as c:
         rows = await query(
             """update sources set version=version+1,status='PENDING' where bot_id=:i and

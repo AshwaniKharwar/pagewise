@@ -34,6 +34,8 @@ import {
 } from "lucide-react";
 
 interface BotData {
+    active: boolean;
+    preferred: boolean;
     id: string;
     name: string;
     botName: string;
@@ -237,6 +239,11 @@ export default function DashboardPage() {
                                 </div>
 
                                 <div className="flex items-center gap-2 pt-2 border-t border-border">
+                                    {bots.length>1 && <Button variant="ghost" size="sm" disabled={bot.preferred} onClick={async()=>{
+                                        const result=await fetch("/api/billing/preferred/"+bot.id,{method:"POST"});
+                                        if(result.ok)window.location.reload();
+                                    }}>{bot.preferred?"Preferred":"Keep on downgrade"}</Button>}
+                                    {!bot.active && <span>Suspended</span>}
                                     <Link href={`/dashboard/edit/${bot.id}`} className="flex-1">
                                         <Button variant="ghost" size="sm" className="w-full gap-1.5 text-xs rounded-full hover:bg-accent">
                                             <Pencil className="h-3 w-3" />

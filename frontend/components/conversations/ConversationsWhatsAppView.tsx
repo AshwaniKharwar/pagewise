@@ -214,17 +214,16 @@ export function ConversationsWhatsAppView({
     }, [visitors, search, filter]);
 
     useEffect(() => {
-        if (!selectedVisitorId) {
-            setVisitor(null);
-            setConversations([]);
-            setShowInfo(false);
-            return;
-        }
-
         let cancelled = false;
-        setDetailsLoading(true);
-
-        void api
+        const load = async () => {
+        await Promise.resolve();
+        if (cancelled) return;
+        setVisitor(null);
+        setConversations([]);
+        setShowInfo(false);
+        setDetailsLoading(Boolean(selectedVisitorId));
+        if (!selectedVisitorId) return;
+        await api
             .getAdminConversationDetails(botId, selectedVisitorId)
             .then((response: { visitor: VisitorDetails; conversations: ConversationEntry[] }) => {
                 if (cancelled) return;
@@ -242,6 +241,8 @@ export function ConversationsWhatsAppView({
                 if (!cancelled) setDetailsLoading(false);
             });
 
+        };
+        void load();
         return () => {
             cancelled = true;
         };

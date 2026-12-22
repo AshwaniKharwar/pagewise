@@ -30,7 +30,7 @@ async def register(client, monkeypatch, admin=False):
 async def test_identity(client, monkeypatch):
     assert (await client.get("/api/bots")).status_code == 401
     assert (await client.get("/api/auth/get-session")).json() is None
-    for i in range(2):
+    for _i in range(2):
         p, sent = await register(client, monkeypatch)
         r = await client.post("/api/auth/sign-in/email", json=p)
         uid = r.json()["user"]["id"]
@@ -66,3 +66,70 @@ async def test_mfa(client, monkeypatch):
     p["factor"] = r.headers["X-Recovery-Codes"].split(",")[0]
     assert (await client.post(path, json=p)).is_success
     assert (await client.post(path, json=p)).status_code == 401
+
+
+async def test_linking(client, monkeypatch):
+    from authlib.integrations.httpx_client import AsyncOAuth2Client
+    from google.oauth2 import id_token
+
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "test")
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "test")
+
+    async def exchange(*args, **kw):
+        return {"id_token": "identity", "access_token": "access"}
+
+    monkeypatch.setattr(AsyncOAuth2Client, "fetch_token", exchange)
+    tokens = await client.post("/api/auth/google-code", json={"code": "fake"})
+    assert tokens.json()["idToken"] == "identity"
+    p, _ = await register(client, monkeypatch)
+    claims = dict(sub=secrets.token_hex(8), email=p["email"], email_verified=True)
+    monkeypatch.setattr(id_token, "verify_oauth2_token", lambda *a: claims)
+    url = "/api/auth/sign-in/social"
+    body = dict(idToken=dict(token="identity"))
+    assert (await client.post(url, json=body)).json()["link"]
+    assert (
+        await client.post(url, json=dict(**body, password="wrong"))
+    ).status_code == 401
+    assert (
+        await client.post(url, json=dict(**body, password=p["password"]))
+    ).is_success
+    assert (await client.post(url, json=body)).json()["user"]["email"] == p["email"]
+    claims["email_verified"] = False
+    assert (await client.post(url, json=body)).status_code == 401
+
+
+async def test_otp_limits(client, monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LOCAL_MAIL", "1")
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    address = secrets.token_hex(8) + "@example.com"
+    p = dict(email=address, password="Example-password", name="Test")
+    path = "/api/auth/otp/signup/"
+    assert (await client.post(path + "request", json=p)).is_success
+    assert (await client.post(path + "resend", json=p)).status_code == 429
+    await query("delete from counters where key=:k", k="wait:" + address)
+    assert (await client.post(path + "resend", json=p)).is_success
+    assert len(list((tmp_path / ".storage/mail").iterdir())) == 2
+    for _ in range(6):
+        assert (
+            await client.post(path + "verify", json=dict(**p, otp="wrong"))
+        ).status_code == 400
+    assert (await client.post("/api/auth/sign-in/email", json=p)).status_code == 401
+    monkeypatch.setenv("SMTP_HOST", "example.com")
+
+    async def deliver(*args, **kwargs):
+        assert kwargs["start_tls"]
+
+    monkeypatch.setattr(auth.aiosmtplib, "send", deliver)
+    await auth.mail(address, "Example", "Example")
+
+
+async def test_expired_and_suspended(client, owner):
+    await query(
+        "update sessions set seen=now()-interval '8 days' where user_id=:i",
+        i=owner["id"],
+    )
+    assert (await client.get("/api/bots")).status_code == 401
+    await query("update sessions set seen=now() where user_id=:i", i=owner["id"])
+    await query("update users set suspended=true where id=:i", i=owner["id"])
+    assert (await client.get("/api/bots")).status_code == 401
