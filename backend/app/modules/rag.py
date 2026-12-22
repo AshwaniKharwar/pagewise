@@ -191,6 +191,11 @@ async def process(sid=None):
 
 
 async def retrieve(bot, text):
+    if not await one(
+        "select 1 from sources where bot_id=:b and active_version is not null limit 1",
+        b=bot,
+    ):
+        return []
 
     lexical = """select c.content,ts_rank(to_tsvector('simple',c.content),plainto_tsquery('simple',:q)) as score
     from chunks c join sources s on s.id=c.source_id and c.version=s.active_version

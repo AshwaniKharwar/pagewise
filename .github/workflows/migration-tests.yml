@@ -1,0 +1,39 @@
+name: Migration tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+      - name: Prepare native PostgreSQL and pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-16-pgvector
+          sudo systemctl start postgresql
+          sudo -u postgres createuser --superuser "$USER"
+          createdb botweb_dev
+          createdb botweb_test
+      - run: make setup
+      - run: make migrate
+      - run: make lint
+      - run: make test
+      - name: Test the browser through Next.js
+        run: |
+          make dev > "$RUNNER_TEMP/dev.log" 2>&1 &
+          trap 'kill "$server" || true' EXIT
+          server=$!
+          curl --retry 30 --retry-delay 2 --retry-connrefused --fail http://localhost:3000/api/health
+          make browser-test

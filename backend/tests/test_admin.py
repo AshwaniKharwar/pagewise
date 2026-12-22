@@ -64,12 +64,19 @@ async def test_admin_journeys(client, owner, bot):
             json=dict(botId=bot["id"], visitorToken="token"),
         )
     ).json()
+    await query(
+        "insert into conversations(bot_id,visitor_id,session_id,message,response) values(:b,:v,'session','private question','private reply')",
+        b=bot["id"],
+        v=v["id"],
+    )
     assert (await client.get(path + "/conversations")).json()["visitors"][0]["id"] == v[
         "id"
     ]
     assert (await client.get(path + "/conversations/" + v["id"])).json()[
         "conversations"
-    ] == []
+    ][0]["userMessage"] == "private question"
+    audit = await query("select event,target from audit where actor=:i", i=owner["id"])
+    assert "view-messages" in str(audit) and "private" not in str(audit)
     other = await one(
         "insert into users(email,name) values(gen_random_uuid()::text,'target') returning id"
     )

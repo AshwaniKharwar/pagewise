@@ -207,6 +207,7 @@ export const api = {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = "";
+        let receivedToken = false;
         let finalResult: {
             id: string;
             response: string;
@@ -261,6 +262,7 @@ export const api = {
                 }
 
                 if (payload.type === "token" && payload.text) {
+                    receivedToken = true;
                     handlers.onToken?.(payload.text);
                 } else if (payload.type === "done") {
                     finalResult = {
@@ -272,6 +274,7 @@ export const api = {
                             payload.fallbackContacts ??
                             (payload.fallbackContact ? [payload.fallbackContact] : null),
                     };
+                    if (!receivedToken && finalResult.response) handlers.onToken?.(finalResult.response);
                     handlers.onDone?.(finalResult);
                 } else if (payload.type === "error") {
                     const message = payload.error || "Failed to generate response";

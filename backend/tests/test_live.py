@@ -173,3 +173,45 @@ async def test_room_lifecycle(client, bot, monkeypatch):
         assert (
             await client.post(path + "/messages", headers=h, json={"content": "Late"})
         ).status_code == 409
+
+
+async def test_unattended_deadline(client, bot, monkeypatch):
+    from contextlib import suppress
+
+    from app.db import one
+    from app.modules import live
+
+    async def pro(*args):
+        return "PRO", datetime.now(timezone.utc)
+
+    monkeypatch.setattr(plans, "allowance", pro)
+    await client.put("/api/bots/" + bot["id"], json=dict(humanChatEnabled=True))
+    room = (await client.post("/api/live/rooms", json=dict(botId=bot["id"]))).json()
+    assert (
+        datetime.fromisoformat(room["expiresAt"])
+        - datetime.fromisoformat(room["createdAt"])
+    ).total_seconds() == 30
+    timer = asyncio.create_task(live.deadlines())
+    try:
+        async with asyncio.timeout(35):
+            while not await one(  # noqa: ASYNC110 - observe the committed PostgreSQL event independently
+                "select id from events where room_id=:r and payload->>'type'='expired'",
+                r=room["id"],
+            ):
+                await asyncio.sleep(0.5)
+    finally:
+        timer.cancel()
+        with suppress(asyncio.CancelledError):
+            await timer
+    assert (await one("select status from rooms where id=:i", i=room["id"]))[
+        "status"
+    ] == "EXPIRED"
+    assert (
+        '"done"'
+        in (
+            await client.post(
+                "/api/chat",
+                json=dict(botId=bot["id"], message="Hello", sessionId=room["id"]),
+            )
+        ).text
+    )

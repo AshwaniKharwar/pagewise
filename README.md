@@ -18,6 +18,8 @@ make dev
 
 In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). The root dev command enables the Next.js rewrite to FastAPI on port 8000 for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
 
+The shared [plan catalog](backend/app/plans.json) supplies both FastAPI and Next.js. All plans currently use the existing 50-page import ceiling. Change maxImportPages per plan if different limits are agreed. For external embeds, set the bot’s allowed origins as a comma-separated list of exact origins. Leaving this field blank limits the bot to first-party access.
+
 ## Local configuration
 
 Setup generates an ignored `backend/.env` with a random signing secret if the file is missing. Sign up with a test address and read its code in `backend/.storage/mail`. Keep the mail directory private. Uploaded files default to `backend/.storage/files`.
@@ -26,11 +28,11 @@ See [backend settings](backend/.env.example) for admin bootstrap, Google login, 
 
 ## Verification
 
-Run `make test` and `make lint` from the root. With the local app running and local mail enabled, run the following from the root. The browser test creates a synthetic account and bot in botweb_dev. The benchmark uses botweb_test. Locust reads from the local development API.
+Run `make test` and `make lint` from the root. The coverage gates require 80% across the backend and 90% each for auth, billing and plans. The test-only GitHub Actions workflow runs on pull requests and manual dispatch. With the local app running and local mail enabled, run the following from the root. The browser test creates a synthetic account and bot in botweb_dev. The benchmark uses botweb_test. Locust reads from the local development API.
 
 ```sh
+make browser-test
 cd backend
-uv run python tests/e2e/signup.py
 uv run python -m tests.benchmark
 uv run locust -f tests/locustfile.py --headless -u 10 -r 5 -t 12s --only-summary
 ```

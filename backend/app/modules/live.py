@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import suppress
 from pathlib import Path
 
 import psycopg
@@ -398,7 +399,8 @@ async def socket(ws: WebSocket):
     except WebSocketDisconnect:
         pass
     except (KeyError, HTTPException, TimeoutError, ValueError):
-        await ws.close(1008)
+        with suppress(WebSocketDisconnect):
+            await ws.close(1008)
     finally:
         waiters.discard(wake)
         if task:

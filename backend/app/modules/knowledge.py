@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
 
 from app.db import engine, one, query, required
-from app.modules import bots, rag, scrape, storage
+from app.modules import bots, plans, rag, scrape, storage
 from app.modules.auth import limit, user
 
 router = APIRouter(prefix="/api/knowledge")
@@ -70,22 +70,37 @@ async def upload(
         raise
 
 
+async def page_limit(u):
+    plan, _ = await plans.allowance(u["id"])
+    return plans.catalog(plan)["maxImportPages"]
+
+
 @router.post("/url")
 @router.post("/url/discover")
 async def discover(body: dict, u=Depends(user)):
     await limit("scrape:" + str(u["id"]), 60)
     url = body.get("url", "")
+    if not isinstance(url, str) or not url.strip():
+        raise HTTPException(400, "Invalid URL")
     if not url.startswith(("https://", "http://")):
         url = "https://" + url
-    return dict(urls=await scrape.page(url, True))
+    urls = await scrape.page(url, True)
+    if not isinstance(urls, list):
+        raise HTTPException(502, "Discovery unavailable")
+    return dict(urls=urls[: await page_limit(u)])
 
 
 @router.post("/url/scrape-batch")
 async def scrape_batch(body: dict, u=Depends(user)):
     await limit("scrape:" + str(u["id"]), 60)
     urls = body.get("urls", [])
-    if not 1 <= len(urls) <= 50:
-        raise HTTPException(400, "Select 1–50 pages")
+    cap = await page_limit(u)
+    if (
+        not isinstance(urls, list)
+        or not 1 <= len(urls) <= cap
+        or any(not isinstance(url, str) for url in urls)
+    ):
+        raise HTTPException(400, f"Select 1–{cap} pages")
     sem = asyncio.Semaphore(4)
 
     async def read(url):
@@ -103,7 +118,7 @@ async def batch(body: dict, defer: bool = False, u=Depends(user)):
     sources = body.get("sources", [])
     if (
         not isinstance(sources, list)
-        or not 1 <= len(sources) <= 50
+        or not 1 <= len(sources) <= await page_limit(u)
         or any(
             not isinstance(s, dict)
             or not isinstance(s.get("content"), str)

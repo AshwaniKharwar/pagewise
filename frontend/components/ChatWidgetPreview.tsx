@@ -178,7 +178,7 @@ export function ChatWidgetPreview({
     setSending(true);
 
     try {
-      if (knowledgeSourcesCount === 0) {
+      if (!botId && knowledgeSourcesCount === 0) {
         // Warning if no knowledge base is present
         await new Promise((resolve) => setTimeout(resolve, 800));
         setMessages((prev) => [

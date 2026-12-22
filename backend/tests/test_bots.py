@@ -85,6 +85,7 @@ async def test_embed_permissions(client, bot):
         path, json={"allowedOrigin": allowed + ", https://help.example/"}
     )
     assert response.is_success
+    session = client.cookies["botweb_session"]
     client.cookies.clear()
     headers = {"Origin": allowed, "X-Widget-Api-Key": bot["widgetApiKey"]}
     config = "/api/widget/config/" + bot["botName"]
@@ -102,9 +103,9 @@ async def test_embed_permissions(client, bot):
     history = "/api/chat/" + bot["id"] + "?visitorId=" + visitor["id"]
     headers["X-Visitor-Credential"] = visitor["credential"]
     assert (await client.get(history, headers=headers)).json() == []
-    from app.db import query
-
-    await query("update bots set widget_key='new' where id=:b", b=bot["id"])
+    client.cookies.set("botweb_session", session)
+    rotated = await client.post(path + "/api-key/regenerate")
+    client.cookies.clear()
     assert (await client.get(config, headers=headers)).status_code == 401
-    headers["X-Widget-Api-Key"] = "new"
+    headers["X-Widget-Api-Key"] = rotated.json()["widgetApiKey"]
     assert (await client.get(history, headers=headers)).status_code == 401

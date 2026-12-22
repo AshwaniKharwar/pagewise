@@ -279,3 +279,86 @@ async def test_duplicate_reviewed_batch(client, bot):
     rows = await asyncio.gather(submit(), submit())
     assert sorted(row["deduplicatedCount"] for row in rows) == [0, 1]
     assert sum(len(row["saved"]) for row in rows) == 1
+
+
+@pytest.mark.parametrize("ext", ["pdf", "docx", "txt", "md", "csv"])
+async def test_file_index(client, bot, monkeypatch, ext):
+    from io import BytesIO
+
+    from docx import Document
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    buf = BytesIO()
+    if ext == "pdf":
+        writer = PdfWriter()
+        page = writer.add_blank_page(300, 300)
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+        stream = DecodedStreamObject()
+        stream.set_data(b"BT /F1 12 Tf 20 250 Td (Refunds) Tj ET")
+        page[NameObject("/Contents")] = stream
+        writer.write(buf)
+    elif ext == "docx":
+        doc = Document()
+        doc.add_paragraph("Refunds")
+        doc.save(buf)
+    else:
+        buf.write(b"Refunds,30")
+    monkeypatch.setattr(rag, "embed", vectors)
+    res = await client.post(
+        "/api/knowledge/upload",
+        data={"botId": bot["id"]},
+        files={"file": ("terms." + ext, buf.getvalue())},
+    )
+    assert res.status_code == 201 and res.json()["status"] == "READY"
+    chunk = await one(
+        "select content,page from chunks where source_id=:i", i=res.json()["id"]
+    )
+    assert "Refunds" in chunk["content"]
+    if ext == "pdf":
+        assert chunk["page"] == 1
+
+
+async def test_superseded_lease(client, bot, monkeypatch):
+    sid = (
+        await client.post(
+            "/api/knowledge/upload?defer=true",
+            data={"botId": bot["id"]},
+            files={"file": ("facts.txt", b"Only once")},
+        )
+    ).json()["id"]
+
+    async def reclaim(texts, bot):
+        await query("update jobs set due=now() where source_id=:i", i=sid)
+        monkeypatch.setattr(rag, "embed", vectors)
+        assert await rag.process(sid)
+        return [[0.0, 1.0] + [0.0] * 1534]
+
+    monkeypatch.setattr(rag, "embed", reclaim)
+    assert await rag.process(sid)
+    assert await query(
+        "select (embedding::real[])[1] as first from chunks where source_id=:i", i=sid
+    ) == [dict(first=1)]
+
+
+async def test_import_plan_limit(client, bot, monkeypatch):
+    from app.modules import plans
+
+    monkeypatch.setitem(plans.catalog("FREE"), "maxImportPages", 1)
+    pages = ["https://shop.example/a", "https://shop.example/b"]
+    res = await client.post("/api/knowledge/url/scrape-batch", json={"urls": pages})
+    assert res.status_code == 400
+    res = await client.post(
+        "/api/knowledge/url/save-batch",
+        json={"botId": bot["id"], "sources": [dict(name=p, content=p) for p in pages]},
+    )
+    assert res.status_code == 400

@@ -58,7 +58,7 @@ with sync_playwright() as p:
     outcome = page.evaluate(
         """async name=>{
         const post=async (path,data)=>fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
-        const bot=await (await post("/api/bots",{botName:name,name:"Local sample"})).json();
+        const bot=await (await post("/api/bots",{botName:name,name:"Local sample",allowedOrigin:"http://127.0.0.1:8000"})).json();
         if(!bot.id)throw Error(JSON.stringify(bot));
         const config=await (await fetch("/api/widget/config/"+name)).json();
         if(config.id!==bot.id)throw Error("config");
@@ -78,4 +78,45 @@ with sync_playwright() as p:
     page.reload()
     page.get_by_text("Local sample", exact=True).first.wait_for()
     print("Bot creation, widget config, WebSocket and SSE through Next.js verified")
+    page.goto("http://localhost:3000/bot/" + name, timeout=90000)
+    page.get_by_role("button", name="Messages", exact=True).click()
+    page.get_by_placeholder("Ask Local sample...").fill("Hello")
+    page.get_by_role("button", name="Send message").click()
+    page.get_by_text("Hello! How can I help you?", exact=True).last.wait_for()
+    bot = page.request.get("http://localhost:3000/api/bots").json()[0]
+    visitor = browser.new_page()
+
+    visitor.route(
+        "**/*",
+        lambda route: (
+            route.continue_()
+            if route.request.url.startswith(
+                ("http://localhost:3000/", "http://127.0.0.1:8000/")
+            )
+            else route.abort()
+        ),
+    )
+    # Navigate to a real second loopback origin before mounting the embed.
+    visitor.goto("http://127.0.0.1:8000/api/health")
+    embed = f"""<!doctype html><html><body><script defer src="http://localhost:3000/api/widget/widget.js" data-bot="{name}" data-api-key="{bot["widgetApiKey"]}"></script></body></html>"""
+    visitor.set_content(embed)
+    visitor.locator("#ttw-launcher").click()
+    visitor.locator("#ttw-skip-btn").click()
+    visitor.locator("#ttw-input").fill("Hello")
+    visitor.locator("#ttw-send").click()
+    visitor.get_by_text("Hello! How can I help you?", exact=False).last.wait_for()
+    visitor.set_content(embed)
+    visitor.locator("#ttw-launcher").click()
+    visitor.get_by_text("Hello! How can I help you?", exact=False).last.wait_for()
+    visitor.close()
+    print("Cross-origin widget registration, chat and history verified")
+    page.goto("http://localhost:3000/dashboard/billing", timeout=90000)
+    page.get_by_text("AI credits · Resets", exact=False).first.wait_for()
+    assert page.evaluate("""async () => {
+        const billing=await (await fetch('/api/billing')).json();
+        if(billing.usage.conversations!==3 || billing.effectivePlan.id!=="FREE")return false;
+        const response=await fetch('/api/auth/sign-out',{method:'POST'});
+        return response.ok && (await fetch('/api/bots')).status===401;
+    }""")
+    print("Chat UI, billing cycle, credit usage and logout verified")
     browser.close()

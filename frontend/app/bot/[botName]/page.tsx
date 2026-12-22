@@ -527,19 +527,6 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
       setSending(true);
 
       try {
-        if (botConfig && typeof botConfig.knowledgeSourcesCount === "number" && botConfig.knowledgeSourcesCount === 0) {
-          await new Promise((resolve) => setTimeout(resolve, 800));
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: "bot",
-              content: "⚠️ Please add a knowledge base so that the AI can answer your questions.",
-              createdAt: new Date().toISOString(),
-            },
-          ]);
-          return;
-        }
-
         let started = false;
         await api.streamMessage(
           {
@@ -573,7 +560,7 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
                 const next = [...prev];
                 const last = next[next.length - 1];
                 if (last?.role === "bot") {
-                  next[next.length - 1] = { ...last, createdAt: result.createdAt };
+                  next[next.length - 1] = { ...last, createdAt: result.createdAt, contacts: result.fallbackContacts ?? undefined };
                 }
                 return next;
               });

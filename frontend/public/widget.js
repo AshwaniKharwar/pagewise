@@ -2264,18 +2264,6 @@
 
     const typingRow = appendTyping();
 
-    // Check if there are no knowledge bases
-    if (botConfig && typeof botConfig.knowledgeSourcesCount === "number" && botConfig.knowledgeSourcesCount === 0) {
-      await new Promise(function (resolve) { setTimeout(resolve, 800); });
-      typingRow.remove();
-      appendMessage("bot", "⚠️ Please add a knowledge base so that the AI can answer your questions.");
-      playChatSound("bot");
-      sendButton.disabled = false;
-      input.disabled = false;
-      input.focus();
-      return;
-    }
-
     try {
       const data = await streamChatResponse({
         botName: botConfig.botName,

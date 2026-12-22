@@ -13,6 +13,7 @@ os.environ.update(
     BOTWEB_DATABASE="postgresql+psycopg:///botweb_test",
 )
 import httpx
+import psutil
 import websockets
 from fastapi import Response
 
@@ -130,6 +131,8 @@ async def main():
                 )
                 assert json.loads(await ws.recv())["type"] == "hello-ok"
 
+            process = psutil.Process(server.pid)
+            process.cpu_percent()
             await asyncio.gather(*(connect() for _ in range(100)))
             samples = []
             for _ in range(5):
@@ -144,6 +147,19 @@ async def main():
                     asyncio.gather(*(receive(ws) for ws in clients)), 15
                 )
             report("100 WebSockets", samples)
+            connections = await required(
+                "select count(*) as n from pg_stat_activity where datname=current_database()"
+            )
+            print(
+                "API CPU percent over socket test",
+                process.cpu_percent(),
+                "API RSS MiB",
+                round(process.memory_info().rss / 2**20, 1),
+                "test database connections at end",
+                connections["n"],
+            )
+            await asyncio.gather(*(ws.close() for ws in clients))
+            clients.clear()
             await query("delete from users where id=:i", i=u["id"])
     finally:
         await asyncio.gather(*(ws.close() for ws in clients))
