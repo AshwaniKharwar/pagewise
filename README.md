@@ -16,7 +16,7 @@ make migrate
 make dev
 ```
 
-In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). The root dev command enables the Next.js rewrite to FastAPI on port 8000 for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
+In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). You can also run `uv run uvicorn app.main:app --reload` in backend and `npm run dev` in frontend. FastAPI loads backend/.env on startup. Restart it after editing the file. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, one assignment per line without trailing commas. Next.js development enables the rewrite to FastAPI on port 8000 for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
 
 The shared [plan catalog](backend/app/plans.json) supplies both FastAPI and Next.js. All plans currently use the existing 50-page import ceiling. Change maxImportPages per plan if different limits are agreed. For external embeds, set the bot’s allowed origins as a comma-separated list of exact origins. Leaving this field blank limits the bot to first-party access.
 

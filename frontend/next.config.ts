@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles:
-        process.env.LOCAL_FASTAPI === "1"
+        (process.env.LOCAL_FASTAPI ?? (process.env.NODE_ENV === "development" ? "1" : "0")) === "1"
           ? [
               {
                 source: "/api/:path*",
