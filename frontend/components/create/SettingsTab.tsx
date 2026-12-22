@@ -62,7 +62,7 @@ export function SettingsTab({
                             className="h-10"
                         />
                         <p id="allowed-origin-hint" className="text-xs leading-relaxed text-muted-foreground">
-                            Leave blank to allow the widget on any website.
+                            Enter comma-separated origins such as https://example.com. Leave blank for first-party previews only.
                         </p>
                     </div>
                 </div>

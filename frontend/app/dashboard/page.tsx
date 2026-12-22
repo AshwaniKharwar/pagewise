@@ -410,7 +410,7 @@ export default function DashboardPage() {
                                 )}
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                Restrict this widget to only work on specific domains. Leave empty to allow any website.
+                                Enter comma-separated origins such as https://example.com. Leave blank for first-party previews only.
                             </p>
                         </div>
                     </div>
