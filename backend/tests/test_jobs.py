@@ -187,3 +187,95 @@ async def test_worker_iteration(monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await worker.run()
     assert seen == ["maintenance", "claimed"]
+
+
+async def test_private_duplicate_and_delete_during_index(client, bot, monkeypatch):
+    from app.modules import storage
+
+    p = {"botId": bot["id"]}
+
+    async def upload():
+        return (
+            await client.post(
+                "/api/knowledge/upload?defer=true",
+                data=p,
+                files={"file": ("private.md", b"# Prices\nRs 99")},
+            )
+        ).json()
+
+    first = await upload()
+    sid = first["id"]
+    assert (await upload())["id"] == sid
+    obj = await one("select object_key from sources where id=:i", i=sid)
+    key = obj["object_key"]
+    assert (await client.get("/api/files/" + key)).status_code == 404
+    assert len(list(storage.root.rglob("*.md"))) == 1
+
+    async def deleting(texts, bot):
+        assert (await client.delete("/api/knowledge/" + sid)).is_success
+        return await vectors(texts)
+
+    monkeypatch.setattr(rag, "embed", deleting)
+    await rag.process(sid)
+    assert not await one("select * from chunks where source_id=:i", i=sid)
+    assert not await one("select * from objects where key=:k", k=key)
+    assert not (storage.root / "private" / key).exists()
+
+
+async def test_worker_restart_and_pipeline(client, bot, monkeypatch):
+    import asyncio
+    import sys
+
+    monkeypatch.setattr(rag, "embed", vectors)
+    p = {"botId": bot["id"]}
+    sid = (
+        await client.post(
+            "/api/knowledge/upload?defer=true",
+            data=p,
+            files={"file": ("terms.md", b"# Returns\n30 days")},
+        )
+    ).json()["id"]
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import sys,asyncio,os;from app.modules.rag import claim;assert asyncio.run(claim(sys.argv[1]));os._exit(9)",
+        sid,
+    )
+    assert await proc.wait() == 9
+    assert not await rag.process(sid)
+    await query("update jobs set due=now() where source_id=:i", i=sid)
+    assert await rag.process(sid)
+    assert (await one("select heading from chunks where source_id=:i", i=sid))[
+        "heading"
+    ] == "Returns"
+    monkeypatch.setattr(rag, "PIPELINE", "new")
+    assert (await client.post("/api/knowledge/sync", json=p)).json()["queued"] == 1
+
+    async def invalid(*args):
+        raise ValueError("Embedding dimension mismatch")
+
+    monkeypatch.setattr(rag, "embed", invalid)
+    await rag.process(sid)
+    assert (
+        await one("select status,active_version from sources where id=:i", i=sid)
+    ) == dict(status="FAILED", active_version=1)
+    assert len(await query("select * from chunks where source_id=:i", i=sid)) == 1
+
+
+async def test_duplicate_reviewed_batch(client, bot):
+    import asyncio
+
+    async def submit():
+        return (
+            await client.post(
+                "/api/knowledge/url/save-batch?defer=true",
+                json={
+                    "botId": bot["id"],
+                    "sources": [dict(name="https://example.org", content="Content")],
+                },
+            )
+        ).json()
+
+    rows = await asyncio.gather(submit(), submit())
+    assert sorted(row["deduplicatedCount"] for row in rows) == [0, 1]
+    assert sum(len(row["saved"]) for row in rows) == 1

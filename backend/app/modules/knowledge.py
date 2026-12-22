@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
@@ -11,10 +12,22 @@ router = APIRouter(prefix="/api/knowledge")
 cols = 'id,name,kind as type,content,status,created_at as "createdAt"'
 
 
-async def save(bot, name, kind, content, key, defer):
+async def save(bot, name, kind, content, key, defer, digest):
     async with engine.begin() as c:
+        await required("select id from bots where id=:b for update", c, b=bot)
+        existing = await one(
+            "select "
+            + cols
+            + " from sources where bot_id=:b and kind=:k and digest=:d limit 1",
+            c,
+            b=bot,
+            k=kind,
+            d=digest,
+        )
+        if existing:
+            return dict(**existing, duplicate=True)
         row = await required(
-            "insert into sources(bot_id,name,kind,content,object_key) values(:i,:n,:k,:t,:o) returning "
+            "insert into sources(bot_id,name,kind,content,object_key,digest) values(:i,:n,:k,:t,:o,:d) returning "
             + cols,
             c,
             i=bot,
@@ -22,6 +35,7 @@ async def save(bot, name, kind, content, key, defer):
             k=kind,
             t=content,
             o=key,
+            d=digest,
         )
         job = await rag.enqueue(c, row["id"], 1)
     if defer:
@@ -44,7 +58,12 @@ async def upload(
         raise HTTPException(400, "Empty or oversized document")
     key = await storage.put(u["id"], data, ext)
     try:
-        return await save(botId, name, ext.upper(), "", key, defer)
+        source = await save(
+            botId, name, ext.upper(), "", key, defer, hashlib.sha256(data).hexdigest()
+        )
+        if source.get("duplicate"):
+            await storage.remove(key)
+        return source
     except Exception:
         if not await one("select id from sources where object_key=:k", k=key):
             await storage.remove(key)
@@ -82,12 +101,33 @@ async def batch(body: dict, defer: bool = False, u=Depends(user)):
     bot = body.get("botId")
     await bots.owned(bot, u)
     sources = body.get("sources", [])
-    if not 1 <= len(sources) <= 50:
+    if (
+        not isinstance(sources, list)
+        or not 1 <= len(sources) <= 50
+        or any(
+            not isinstance(s, dict)
+            or not isinstance(s.get("content"), str)
+            or not isinstance(s.get("name"), str)
+            or not s["name"].strip()
+            or not s["content"].strip()
+            for s in sources
+        )
+    ):
         raise HTTPException(400, "Invalid batch")
     unique = {s["content"]: s["name"] for s in sources if s.get("content")}
-    saved = [
-        await save(bot, name, "URL", text, None, defer) for text, name in unique.items()
-    ]
+    saved = []
+    for text, name in unique.items():
+        row = await save(
+            bot,
+            name,
+            "URL",
+            text,
+            None,
+            defer,
+            hashlib.sha256(text.encode()).hexdigest(),
+        )
+        if not row.get("duplicate"):
+            saved.append(row)
     return dict(
         saved=saved,
         syncResults=[
@@ -118,9 +158,10 @@ async def sync(body: dict, u=Depends(user)):
             raise HTTPException(400, "No content")
         async with engine.begin() as c:
             updated = await one(
-                "update sources set version=version+1,status='PENDING',content=:t where id=:i and content<>:t and status in ('READY','FAILED') returning version",
+                "update sources set version=version+1,status='PENDING',content=:t,digest=:d where id=:i and content<>:t and status in ('READY','FAILED') returning version",
                 c,
                 t=page["content"],
+                d=hashlib.sha256(page["content"].encode()).hexdigest(),
                 i=refresh,
             )
             if updated:
@@ -129,10 +170,11 @@ async def sync(body: dict, u=Depends(user)):
     async with engine.begin() as c:
         rows = await query(
             """update sources set version=version+1,status='PENDING' where bot_id=:i and
-        (status='FAILED' or (status='READY' and exists(select 1 from chunks where source_id=sources.id and model<>:m))) returning id,version""",
+        (status='FAILED' or (status='READY' and (pipeline is distinct from :pipeline or exists(select 1 from chunks where source_id=sources.id and model<>:m)))) returning id,version""",
             c,
             i=bot,
             m=rag.model(),
+            pipeline=rag.PIPELINE,
         )
         for r in rows:
             await rag.enqueue(c, r["id"], r["version"])

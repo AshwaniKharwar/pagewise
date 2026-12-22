@@ -2,10 +2,13 @@ import asyncio
 import io
 import json
 import os
+import re
 import time
 
 from app.db import engine, one, query, required
 from app.modules import storage, usage
+
+PIPELINE = "recursive-1000-150-v2"
 
 
 def model():
@@ -58,7 +61,7 @@ def extract(kind, data):
     if kind == "PDF":
         from pypdf import PdfReader
 
-        return "\n".join(
+        return "\f".join(
             p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages
         )
     if kind == "DOCX":
@@ -111,9 +114,23 @@ async def process(sid=None):
                 storage.operation, "read", s["object_key"], False
             )
             content = await asyncio.to_thread(extract, s["kind"], data)
-        pieces = RecursiveCharacterTextSplitter(
-            chunk_size=1000, chunk_overlap=150
-        ).split_text(content)
+        splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=150)
+        pieces = []
+        metadata = []
+        pages = content.split("\f") if s["kind"] == "PDF" else [content]
+        for page, text in enumerate(pages, 1):
+            sections = (
+                re.split(r"(?m)(?=^#{1,6} )", text) if s["kind"] == "MD" else [text]
+            )
+            for section in sections:
+                heading = (
+                    section.split("\n", 1)[0].lstrip("# ").strip()
+                    if section.startswith("#")
+                    else None
+                )
+                for piece in splitter.split_text(section):
+                    pieces.append(piece)
+                    metadata.append((page if s["kind"] == "PDF" else None, heading))
         if not pieces:
             raise ValueError("Empty document")
         vectors = []
@@ -127,18 +144,21 @@ async def process(sid=None):
             ):
                 return True
             if not await one(
-                "update sources set status='READY',content=:t,active_version=:v where id=:i and version=:v returning id",
+                "update sources set status='READY',pipeline=:pipeline,content=:t,active_version=:v where id=:i and version=:v returning id",
                 c,
                 t=content,
+                pipeline=PIPELINE,
                 **args,
             ):
                 return True
             await query("delete from chunks where source_id=:i", c, **args)
             for i, (piece, vec) in enumerate(zip(pieces, vectors, strict=True)):
                 await query(
-                    "insert into chunks values(:i,:v,:n,:t,:m,cast(:vec as vector))",
+                    "insert into chunks values(:i,:v,:n,:t,:m,cast(:vec as vector),:page,:heading)",
                     c,
                     n=i,
+                    page=metadata[i][0],
+                    heading=metadata[i][1],
                     t=piece,
                     m=model(),
                     vec=json.dumps(vec, allow_nan=False),
@@ -171,7 +191,6 @@ async def process(sid=None):
 
 
 async def retrieve(bot, text):
-    import re
 
     lexical = """select c.content,ts_rank(to_tsvector('simple',c.content),plainto_tsquery('simple',:q)) as score
     from chunks c join sources s on s.id=c.source_id and c.version=s.active_version
