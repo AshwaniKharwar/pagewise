@@ -47,3 +47,17 @@ These checks ran on the Phase 9 working tree based on 8d66549. Open items below 
 
 - [ ] Reopen deployment planning before publishing, switching traffic or removing the old backend.
 - [ ] Verify recovery assets and the handling of new writes before approving cleanup.
+
+## Follow-up verification on 2026-12-22
+
+### Phase 1 comparison
+
+Ran `cd backend && uv run python -m tests.compare` against baseline 4b37c19 with botweb_legacy on localhost:3141 and c3e6c09 through the local Next.js proxy on localhost:3000. Both ran on this machine with no session cookie and empty sign-in input. Each operation used one first request followed by 50 sequential requests. All statuses matched.
+
+| Request | Status | Legacy warm p95 (ms) | FastAPI via Next warm p95 (ms) |
+|---|---:|---:|---:|
+| Session | 200 | 15.44 | 7.98 |
+| Bot list | 401 | 5.89 | 4.86 |
+| Email sign-in | 400 | 16.07 | 8.57 |
+
+First requests in the same order took 6201.60, 1018.81 and 16.01 ms on the legacy server and 89.04, 6.40 and 8.38 ms on the candidate. The legacy development server compiled routes on demand while the candidate server was already running. These figures cannot establish a cold-start improvement or authenticated throughput.
