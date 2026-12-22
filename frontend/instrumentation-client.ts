@@ -2,7 +2,7 @@
 // The added config here will be used whenever a users loads a page in their browser.
 // https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
-import * as Sentry from "@sentry/nextjs";
+import * as Sentry from "@sentry/browser";
 import { routeNavigationStartEvent } from "@/lib/route-navigation";
 
 Sentry.init({
@@ -10,7 +10,7 @@ Sentry.init({
   enabled: process.env.NODE_ENV === "production",
 
   // Add optional integrations for additional features
-  integrations: [Sentry.replayIntegration()],
+  integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration()],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
@@ -32,7 +32,6 @@ Sentry.init({
   },
 });
 
-export function onRouterTransitionStart(href: string, navigationType: string) {
-  Sentry.captureRouterTransitionStart(href, navigationType);
+export function onRouterTransitionStart(href: string) {
   window.dispatchEvent(new CustomEvent(routeNavigationStartEvent, { detail: href }));
 }

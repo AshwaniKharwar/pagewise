@@ -1,6 +1,6 @@
 # Authentication and authorization
 
-Implement the [agreed policies](../../frontend/fastapi-migration-plan.md#agreed-authentication-design) in FastAPI. The React adapter replaces [Better Auth hooks](../../frontend/lib/auth-client.ts), including session refresh after the [Google popup](../../frontend/lib/auth-social-popup.ts). Remove the Better Auth cookie helper from proxy.ts when the adapter switches.
+Implement the [agreed policies](decision-brief.md#agreed-authentication-design) in FastAPI. The React adapter replaces [Better Auth hooks](../../frontend/lib/auth-client.ts), including session refresh after the [Google popup](../../frontend/lib/auth-social-popup.ts). Remove the Better Auth cookie helper from proxy.ts when the adapter switches.
 
 | Flow | Required result | Negative test |
 |---|---|---|

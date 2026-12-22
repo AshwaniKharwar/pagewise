@@ -1,6 +1,6 @@
 # Billing, quotas and grants
 
-Use the [agreed prices and allowances](../../frontend/fastapi-migration-plan.md#agreed-billing). Keep one backend plan catalog and derive display data from it. Replace rolling-window conversation labels with AI credits and the next reset date.
+Use the [agreed prices and allowances](decision-brief.md#agreed-billing). Keep one backend plan catalog and derive display data from it. Replace rolling-window conversation labels with AI credits and the next reset date.
 
 ## Payment lifecycle
 

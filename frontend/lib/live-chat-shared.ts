@@ -1,4 +1,4 @@
-/** Client-safe live chat types & constants (no Prisma / Node crypto). */
+/** Client-safe live chat types & constants. */
 
 /** How long a visitor waits for the owner to pick up the room. */
 export const LIVE_ACCEPT_TIMEOUT_MS = 30_000;

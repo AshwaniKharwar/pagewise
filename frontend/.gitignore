@@ -7,3 +7,4 @@ out/
 .commandcode
 # Sentry Config File
 .env.sentry-build-plugin
+/public/docs.txt

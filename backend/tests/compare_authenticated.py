@@ -1,10 +1,10 @@
 """Run against isolated local Next development servers on 3141 and 3142."""
 
+import os
 import secrets
 import statistics
 import subprocess
 import time
-from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -64,7 +64,7 @@ def main():
             "-e",
             "import {hashPassword} from 'better-auth/crypto';import {readFileSync} from 'node:fs';console.log(await hashPassword(readFileSync(0,'utf8')))",
         ],
-        cwd=Path(__file__).resolve().parents[2] / "frontend",
+        cwd=os.environ["LEGACY_FRONTEND_DIR"],
         input=password,
         text=True,
     ).strip()

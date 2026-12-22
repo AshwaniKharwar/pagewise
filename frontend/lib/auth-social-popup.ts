@@ -71,9 +71,6 @@ function loadGoogleIdentityServices() {
 let cachedGoogleClientId: string | null = null;
 
 async function getGoogleClientId(): Promise<string> {
-  if (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
-    return process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  }
   if (cachedGoogleClientId) {
     return cachedGoogleClientId;
   }
@@ -100,7 +97,7 @@ export function preloadGoogleSignIn() {
 
 /**
  * Opens Google's official OAuth popup (GIS ux_mode: "popup"),
- * then signs in with Better Auth using the returned ID token.
+ * then signs in with FastAPI using the returned ID token.
  */
 export async function signInWithGooglePopup(options: GooglePopupOptions = {}) {
   const clientId = await getGoogleClientId();
@@ -173,8 +170,6 @@ export async function signInWithGooglePopup(options: GooglePopupOptions = {}) {
             return;
           }
 
-          // Better Auth's default session atom listeners omit /sign-in/social,
-          // so force a session refetch before the post-login redirect.
           authClient.$store.notify("$sessionSignal");
           await authClient.getSession();
 

@@ -12,13 +12,6 @@ export type FallbackContactEntry = {
   value: string;
 };
 
-/** Shown for out-of-knowledge and contact-request replies. */
-export const SHOW_CONTACT_MARKER = "[[SHOW_CONTACT]]";
-/** Legacy marker from the single-contact launch — still stripped if the model emits it. */
-export const NO_KNOWLEDGE_MARKER = "[[NO_KNOWLEDGE]]";
-
-const CONTACT_MARKERS = [SHOW_CONTACT_MARKER, NO_KNOWLEDGE_MARKER] as const;
-
 export const FALLBACK_CONTACT_LABELS: Record<FallbackContactTypeValue, string> = {
   EMAIL: "Email",
   WHATSAPP: "WhatsApp",
@@ -33,15 +26,8 @@ export const FALLBACK_CONTACT_PLACEHOLDERS: Record<FallbackContactTypeValue, str
   PHONE: "+919898989898",
 };
 
-export const CONTACT_INTENT_RE =
-  /\b(contact|connect|reach|email|support|team|phone|call|get\s+in\s+touch|talk\s+to|speak\s+(?:to|with)|whatsapp|telegram|human|agent|representative)\b/i;
-
 export function isFallbackContactType(value: unknown): value is FallbackContactTypeValue {
   return typeof value === "string" && FALLBACK_CONTACT_TYPES.includes(value as FallbackContactTypeValue);
-}
-
-export function isContactIntentMessage(message: string): boolean {
-  return CONTACT_INTENT_RE.test(message);
 }
 
 function normalizeOneContact(
@@ -156,75 +142,4 @@ export function buildFallbackContactHref(
     return `https://t.me/${username}`;
   }
   return `tel:${value}`;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-export function stripContactMarkers(text: string): {
-  cleaned: string;
-  shouldShowContact: boolean;
-} {
-  let shouldShowContact = false;
-  let cleaned = text;
-  for (const marker of CONTACT_MARKERS) {
-    if (cleaned.includes(marker)) {
-      shouldShowContact = true;
-      cleaned = cleaned.replace(new RegExp(`\\s*${escapeRegExp(marker)}\\s*`, "g"), " ");
-    }
-  }
-  cleaned = cleaned
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/ {2,}/g, " ")
-    .trim();
-  return { cleaned, shouldShowContact };
-}
-
-/** @deprecated Use stripContactMarkers */
-export function stripNoKnowledgeMarker(text: string): {
-  cleaned: string;
-  hasNoKnowledge: boolean;
-} {
-  const { cleaned, shouldShowContact } = stripContactMarkers(text);
-  return { cleaned, hasNoKnowledge: shouldShowContact };
-}
-
-/** Hide complete and trailing-incomplete contact markers while streaming. */
-export function getStreamableResponse(text: string): string {
-  let result = text;
-  for (const marker of CONTACT_MARKERS) {
-    result = result.replace(new RegExp(escapeRegExp(marker), "g"), "");
-  }
-  for (const marker of CONTACT_MARKERS) {
-    for (let len = Math.min(marker.length - 1, result.length); len >= 1; len--) {
-      if (marker.startsWith(result.slice(-len))) {
-        result = result.slice(0, -len);
-        break;
-      }
-    }
-  }
-  return result.replace(/\s+$/g, "");
-}
-
-export function buildContactPromptRule(hasFallbackContact: boolean): string {
-  if (!hasFallbackContact) {
-    return "";
-  }
-
-  return [
-    "\n\nCONTACT BUTTON RULE (critical):",
-    "\n- When the visitor asks to contact, connect with, reach, speak with, call, email, or get in touch with the team/support/a human, reply with exactly: \"You can contact our team here:\"",
-    `\n- Then on a new line write only the marker ${SHOW_CONTACT_MARKER}.`,
-    "\n\nOUT-OF-KNOWLEDGE RULE (critical):",
-    '\n- If the answer is not in the knowledge, reply with exactly: "I don\'t have any knowledge about your question. You can contact us here:"',
-    `\n- Then on a new line write only the marker ${SHOW_CONTACT_MARKER} (never explain or mention this marker to the visitor).`,
-    "\n- Do not invent facts. Do not add the marker when you answered from the knowledge and the visitor was not asking to contact the team.",
-  ].join("");
-}
-
-/** @deprecated Use buildContactPromptRule */
-export function buildNoKnowledgePromptRule(hasFallbackContact: boolean): string {
-  return buildContactPromptRule(hasFallbackContact);
 }

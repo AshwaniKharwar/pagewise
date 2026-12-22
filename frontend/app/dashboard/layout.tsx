@@ -60,13 +60,13 @@ export default function DashboardLayout({
                 }
                 return;
             }
-            router.replace("/login");
+            router.replace("/login?callbackUrl=" + encodeURIComponent(pathname));
         });
 
         return () => {
             cancelled = true;
         };
-    }, [session, isPending, router, isEditPage]);
+    }, [session, isPending, router, isEditPage, pathname]);
 
     if (isPending || !session || (session.user.role !== "USER" && !isEditPage)) {
         return (

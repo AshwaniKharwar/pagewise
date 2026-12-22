@@ -16,9 +16,9 @@ make migrate
 make dev
 ```
 
-In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). You can also run `uv run uvicorn app.main:app --reload` in backend and `npm run dev` in frontend. FastAPI loads backend/.env on startup. Restart it after editing the file. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, one assignment per line without trailing commas. Next.js development enables the rewrite to FastAPI on port 8000 for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
+In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). You can also run `uv run uvicorn app.main:app --reload` in backend and `npm run dev` in frontend. FastAPI loads backend/.env on startup. Restart it after editing the file. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, one assignment per line without trailing commas. Next.js forwards all /api requests to FastAPI on port 8000 by default for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
 
-The shared [plan catalog](backend/app/plans.json) supplies both FastAPI and Next.js. All plans currently use the existing 50-page import ceiling. Change maxImportPages per plan if different limits are agreed. For external embeds, set the bot’s allowed origins as a comma-separated list of exact origins. Leaving this field blank limits the bot to first-party access.
+The shared [plan catalog](backend/app/plans.json) is the source of truth for FastAPI. After changing it, run `cp backend/app/plans.json frontend/lib/plan-catalog.json` to refresh the public pricing snapshot. The test suite checks parity. All plans currently use the existing 50-page import ceiling. Change maxImportPages per plan if different limits are agreed. For external embeds, set the bot’s allowed origins as a comma-separated list of exact origins. Leaving this field blank limits the bot to first-party access.
 
 ## Local configuration
 
@@ -37,4 +37,4 @@ uv run python -m tests.benchmark
 uv run locust -f tests/locustfile.py --headless -u 10 -r 5 -t 12s --only-summary
 ```
 
-See the [migration guide](docs/migration/README.md) and [verification results](docs/migration/14-acceptance-checklist.md). Deployment and legacy removal are deferred. The original Next.js handlers and Prisma dependencies remain in the tree. For a legacy comparison use a separate checkout of baseline 4b37c19 with isolated data. Switching the proxy alone does not restore the original frontend. The existing deployment workflow still references the former folder layout and needs review before publication.
+See the [migration guide](docs/migration/README.md) and [verification results](docs/migration/14-acceptance-checklist.md). FastAPI is the only API implementation. The former Next.js handlers are available in Git history at 8db85ac. Use a separate checkout of baseline 4b37c19 with its own dependencies and isolated data for legacy comparisons. Set LEGACY_FRONTEND_DIR to its botwebai directory for the authenticated comparison script. Deployment remains deferred. The existing deployment workflow still references the former folder layout and requires review before publication.

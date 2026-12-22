@@ -119,7 +119,7 @@ Implement one verified slice at a time. The original paths below are relative to
 **Target** `Verified frontend and backend packages`
 
 - [ ] After the later release review, retain a source tag, prior images and data recovery plan before one coordinated switch.
-- [ ] Only after verification remove migrated handlers, Prisma, Better Auth server code and unused server dependencies. Refresh links and docs.
+- [x] Removed local Next.js API handlers, Prisma, Better Auth server code and backend dependencies by explicit request. The release review remains deferred.
 - [ ] Rebuild the frontend independently. Repeat critical journeys and verify no browser bundle contains backend credentials.
 
 **Risk and recovery** — If new writes exist, reconcile them before reverting to an incompatible old backend. Execution of this phase is deferred.

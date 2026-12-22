@@ -1,3 +1,5 @@
+> Historical design. Legacy file references describe the tree at 8db85ac. See the [current setup](../../README.md).
+
 # BotWebAI backend migration to FastAPI
 
 Move all backend work to FastAPI with uv while keeping the Next.js frontend. The goals are easier AI development in Python, independent backend releases, better performance and scalability, and simpler maintenance.
@@ -11,9 +13,9 @@ Move all backend work to FastAPI with uv while keeping the Next.js frontend. The
 
 ## Current system
 
-The [API directory](app/api) contains 53 route files. [Better Auth](lib/auth.ts) handles sign-in, and the [page redirects](proxy.ts) depend on its cookies. The [database schema](prisma/schema.prisma) links users to bots, subscriptions and payments. The [deployment guide](README.md) describes Cloud Run and Supabase PostgreSQL.
+The [API directory](../../frontend/app/api) contains 53 route files. [Better Auth](../../frontend/lib/auth.ts) handles sign-in, and the [page redirects](proxy.ts) depend on its cookies. The [database schema](../../frontend/prisma/schema.prisma) links users to bots, subscriptions and payments. The [deployment guide](../../frontend/README.md) describes Cloud Run and Supabase PostgreSQL.
 
-The [widget](public/widget.js) calls both HTTP endpoints and /api/live/ws. Tests must cover both protocols. The [deployment workflow](../.github/workflows/deploy-cloud-run.yml) currently targets one service.
+The [widget](../../frontend/public/widget.js) calls both HTTP endpoints and /api/live/ws. Tests must cover both protocols. The [deployment workflow](../../.github/workflows/deploy-cloud-run.yml) currently targets one service.
 
 ## Agreed backend design
 
@@ -27,7 +29,7 @@ The [widget](public/widget.js) calls both HTTP endpoints and /api/live/ws. Tests
 
 ## Authentication and access
 
-The [browser client](lib/auth-client.ts) uses Better Auth for session state. The [signup service](lib/services/otp.ts) verifies a six-digit email code before account creation. [Admin access](lib/admin.ts) depends on one hardcoded email. FastAPI must enforce permissions independently of browser redirects.
+The [browser client](../../frontend/lib/auth-client.ts) uses Better Auth for session state. The [signup service](../../frontend/lib/services/otp.ts) verifies a six-digit email code before account creation. [Admin access](../../frontend/lib/admin.ts) depends on one hardcoded email. FastAPI must enforce permissions independently of browser redirects.
 
 ### Agreed authentication design
 
@@ -42,9 +44,9 @@ The [browser client](lib/auth-client.ts) uses Better Auth for session state. The
 
 ## AI and knowledge
 
-The [retriever](lib/rag/retriever/retriever.ts) combines vector and keyword search. The [runtime defaults](lib/rag/config.ts) use 1,536 dimensions, matching the database. The [RAG guide](lib/rag/README.md) shows a different example. Both [text](app/api/chat/route.ts) and [voice](app/api/chat/voice/route.ts) can send all source text when retrieval returns nothing.
+The [retriever](../../frontend/lib/rag/retriever/retriever.ts) combines vector and keyword search. The [runtime defaults](../../frontend/lib/rag/config.ts) use 1,536 dimensions, matching the database. The [RAG guide](../../frontend/lib/rag/README.md) shows a different example. Both [text](../../frontend/app/api/chat/route.ts) and [voice](../../frontend/app/api/chat/voice/route.ts) can send all source text when retrieval returns nothing.
 
-The [website importer](components/UrlKnowledgeFlow.tsx) lets users review selected pages before saving. The [scraper](lib/services/scraper.ts) uses HTTP and Chromium. [Batch saves](app/api/knowledge/url/save-batch/route.ts) wait for indexing attempts and include results in the response.
+The [website importer](../../frontend/components/UrlKnowledgeFlow.tsx) lets users review selected pages before saving. The [scraper](../../frontend/lib/services/scraper.ts) uses HTTP and Chromium. [Batch saves](../../frontend/app/api/knowledge/url/save-batch/route.ts) wait for indexing attempts and include results in the response.
 
 ### Agreed AI design
 
@@ -60,9 +62,9 @@ The [website importer](components/UrlKnowledgeFlow.tsx) lets users review select
 
 ## Live chat, storage and billing
 
-The [live hub](lib/live-hub.ts) stores socket and typing state in process memory. The [widget](public/widget.js) can poll when sockets fail. The [logo upload route](app/api/avatar/upload/route.ts) stores public images in Vercel Blob. Uploaded knowledge needs separate private storage while jobs process it.
+The [live hub](../../frontend/lib/live-hub.ts) stores socket and typing state in process memory. The [widget](../../frontend/public/widget.js) can poll when sockets fail. The [logo upload route](../../frontend/app/api/avatar/upload/route.ts) stores public images in Vercel Blob. Uploaded knowledge needs separate private storage while jobs process it.
 
-The [plan catalog](lib/plans.ts) advertises conversations. The [quota check](lib/entitlements.ts) counts saved exchanges over 30 days. [Checkout](app/api/create-order/route.ts) creates monthly Razorpay subscriptions and only blocks a repeat of the same active plan.
+The [plan catalog](../../frontend/lib/plans.ts) advertises conversations. The [quota check](../../frontend/lib/entitlements.ts) counts saved exchanges over 30 days. [Checkout](../../frontend/app/api/create-order/route.ts) creates monthly Razorpay subscriptions and only blocks a repeat of the same active plan.
 
 ### Agreed live chat and widget design
 
@@ -92,9 +94,9 @@ The [plan catalog](lib/plans.ts) advertises conversations. The [quota check](lib
 
 ## Implementation and review
 
-Use the [migration guide](../docs/migration/README.md) for the [route inventory](../docs/migration/06-api-migration-map.md), [phases](../docs/migration/13-migration-phases.md) and [acceptance checklist](../docs/migration/14-acceptance-checklist.md). Build incrementally and verify locally. Run Alembic once as a dedicated step. Keep the original backend until a single verified switch and a rollback review.
+Use the [migration guide](README.md) for the [route inventory](06-api-migration-map.md), [phases](13-migration-phases.md) and [acceptance checklist](14-acceptance-checklist.md). Build incrementally and verify locally. Run Alembic once as a dedicated step. Keep the original backend until a single verified switch and a rollback review.
 
-Test every route and critical journey. Target 80% backend line coverage and 90% for authentication, billing and entitlements. Use the [performance targets](../docs/migration/12-testing-strategy.md) as benchmarks, not release gates.
+Test every route and critical journey. Target 80% backend line coverage and 90% for authentication, billing and entitlements. Use the [performance targets](12-testing-strategy.md) as benchmarks, not release gates.
 
 ## Deferred
 
