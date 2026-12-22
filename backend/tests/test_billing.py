@@ -271,3 +271,99 @@ async def test_provider_failure(owner, monkeypatch):
     with pytest.raises(HTTPException):
         await billing.change(dict(planId="PRO"), owner)
     assert (await billing.latest(owner["id"]))["status"] == "ACTIVE"
+
+
+async def test_anniversary(owner):
+    from datetime import datetime, timezone
+
+    from app.modules import plans
+
+    uid = owner["id"]
+    await query(
+        "update users set created_at='2024-01-31 10:00:00+00' where id=:u", u=uid
+    )
+    for year, last in [(2024, 29), (2025, 28)]:
+        cycle = await plans.free_cycle(
+            uid, at=datetime(year, 3, 15, tzinfo=timezone.utc)
+        )
+        assert cycle["start"] == datetime(year, 2, last, 10, tzinfo=timezone.utc)
+        assert cycle["end"] == datetime(year, 3, 31, 10, tzinfo=timezone.utc)
+
+
+async def test_voice_and_text_race(client, owner, bot, monkeypatch):
+    async def transcribe(*args):
+        return "Hello"
+
+    monkeypatch.setattr(chat, "transcribe", transcribe)
+    await query(
+        "insert into credits(owner,request_id,bot_id,result) select :u,n::text,:b,'{}' from generate_series(1,99) n",
+        u=owner["id"],
+        b=bot["id"],
+    )
+    p = dict(botId=bot["id"], sessionId=secrets.token_hex())
+    responses = await asyncio.gather(
+        client.post("/api/chat", json=dict(**p, message="Hello")),
+        client.post("/api/chat/voice", json=dict(**p, audioData="audio")),
+    )
+    assert sorted(r.status_code for r in responses) == [200, 429]
+    assert (
+        len(await query("select id from conversations where bot_id=:b", b=bot["id"]))
+        == 1
+    )
+
+
+async def test_expiring_grant_and_reactivation(client, owner, bot):
+    from app.modules import plans
+
+    uid = owner["id"]
+    await query(
+        "insert into subscriptions(owner,plan,status,starts,ends) values(:u,'STARTER','ACTIVE',now(),now()+interval '1 month')",
+        u=uid,
+    )
+    await query(
+        "insert into grants(owner,plan,expires) values(:u,'PRO',now()+interval '1 day')",
+        u=uid,
+    )
+    second = await client.post(
+        "/api/bots", json=dict(name="New", botName=secrets.token_hex())
+    )
+    assert second.status_code == 201
+    bid = second.json()["id"]
+    await billing.preferred(bid, owner)
+    await query("update grants set expires=now() where owner=:u", u=uid)
+    await plans.reconcile(uid)
+    assert (await billing.summary(uid))["effectivePlan"]["id"] == "STARTER"
+    bots = (await client.get("/api/bots")).json()
+    assert len(bots) == 2 and [b["id"] for b in bots if b["active"]] == [bid]
+    await query("update subscriptions set plan='PRO' where owner=:u", u=uid)
+    await plans.reconcile(uid)
+    assert all(b["active"] for b in (await client.get("/api/bots")).json())
+
+
+async def test_renewal_and_replayed_payment(owner, monkeypatch):
+    from app.db import engine
+
+    monkeypatch.setenv("RAZORPAY_PLAN_PRO", "pro")
+    sid = secrets.token_hex()
+    now = int(time.time())
+    await query(
+        "insert into subscriptions(owner,provider_id,plan,status,starts,ends) values(:i,:s,'PRO','FAILED',now()-interval '1 month',now()-interval '1 hour')",
+        i=owner["id"],
+        s=sid,
+    )
+    sub = dict(id=sid, current_start=now, current_end=now + 2592000, plan_id="pro")
+    payment = dict(
+        id=secrets.token_hex(), amount=199900, currency="INR", status="captured"
+    )
+    async with engine.begin() as c:
+        with pytest.raises(HTTPException):
+            await billing.apply(c, sub, dict(**payment, subscription_id="wrong"))
+        await billing.apply(c, sub, payment)
+        await billing.apply(c, sub, payment)
+        with pytest.raises(HTTPException):
+            await billing.apply(c, sub, {**payment, "amount": 1})
+    assert (await billing.latest(owner["id"]))["status"] == "ACTIVE"
+    assert len((await billing.history(owner))["payments"]) == 1
+    assert (await billing.summary(owner["id"]))["usage"][
+        "nextReset"
+    ].timestamp() == sub["current_end"]

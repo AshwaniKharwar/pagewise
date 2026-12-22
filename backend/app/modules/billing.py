@@ -69,17 +69,16 @@ def serialize(s):
 
 
 async def summary(uid) -> dict:
-    plan, start = await plans.allowance(uid)
+    plan, start, reset = await plans.entitlement(uid)
     s = await latest(uid)
     usage = await required(
         """select (select count(*) from bots where user_id=:i) as bots,
     (select count(*) from credits where owner=:i and result is not null and created_at>=:t) as conversations,
-    cast(:t as timestamptz)+ interval '1 month' as "nextReset" """,
+    cast(:reset as timestamptz) as "nextReset" """,
         i=uid,
         t=start,
+        reset=reset,
     )
-    if s and s["starts"] == start:
-        usage["nextReset"] = s["ends"]
     return dict(
         plans=[plans.catalog(k) for k in plans.plans],
         effectivePlan=plans.catalog(plan),
@@ -275,22 +274,40 @@ async def apply(c, sub, payment):
     )
     if not s:
         raise HTTPException(404, "Unknown subscription")
+    recorded = await one(
+        "select subscription_id,amount from payments where id=:p",
+        c,
+        p=payment.get("id"),
+    )
+    if recorded and (
+        recorded["subscription_id"] != s["id"]
+        or recorded["amount"] != payment.get("amount")
+    ):
+        raise HTTPException(409, "Payment already recorded for a different charge")
     adjustment = (
         s["scheduled"] == "PRO"
         and sub.get("plan_id") == os.getenv("RAZORPAY_PLAN_PRO")
         and bool(os.getenv("RAZORPAY_PLAN_PRO"))
     )
+    if payment.get("subscription_id", sub["id"]) != sub["id"]:
+        raise HTTPException(400, "Payment subscription mismatch")
     if adjustment:
         s["plan"] = "PRO"
         if not 0 < payment.get("amount", 0) <= 199900:
             raise HTTPException(400, "Invalid adjustment")
-    amount = payment["amount"] if adjustment else plans.plans[s["plan"]][2] * 100
+    amount = (
+        payment["amount"] if adjustment or recorded else plans.plans[s["plan"]][2] * 100
+    )
     if (
-        payment.get("amount") != amount
+        not payment.get("id")
+        or not sub.get("current_start")
+        or not os.getenv("RAZORPAY_PLAN_" + s["plan"])
+        or payment.get("amount") != amount
         or payment.get("currency") != "INR"
         or payment.get("status") != "captured"
         or sub.get("plan_id") != os.getenv("RAZORPAY_PLAN_" + s["plan"])
         or not sub.get("current_end")
+        or sub["current_end"] <= sub["current_start"]
     ):
         raise HTTPException(400, "Unconfirmed payment")
     added = await one(
@@ -300,6 +317,18 @@ async def apply(c, sub, payment):
         s=s["id"],
         a=amount,
     )
+    if not added:
+        recorded = await one(
+            "select subscription_id,amount from payments where id=:p",
+            c,
+            p=payment["id"],
+        )
+        if (
+            not recorded
+            or recorded["subscription_id"] != s["id"]
+            or recorded["amount"] != amount
+        ):
+            raise HTTPException(409, "Payment already recorded for a different charge")
     if added and s["status"] != "ENDED":
         updated = await one(
             """update subscriptions set plan=:plan,scheduled=case when :adjust then null else scheduled end,status=case when status='CANCELLED' then status else 'ACTIVE' end,
@@ -341,6 +370,12 @@ async def checkout(body: dict, u=Depends(auth.user)):
     )
     sub = await provider("subscriptions/" + sid)
     payment = await provider("payments/" + pid)
+    if (
+        sub.get("id") != sid
+        or payment.get("id") != pid
+        or payment.get("subscription_id", sid) != sid
+    ):
+        raise HTTPException(400, "Checkout reference mismatch")
     async with engine.begin() as c:
         return await apply(c, sub, payment)
 
@@ -349,8 +384,17 @@ async def checkout(body: dict, u=Depends(auth.user)):
 async def hook(request: Request):
     raw = await request.body()
     verify(raw, request.headers.get("x-razorpay-signature"), "RAZORPAY_WEBHOOK_SECRET")
-    data = json.loads(raw)
-    event = data["event"]
+    try:
+        data = json.loads(raw)
+        event = data["event"]
+        if not isinstance(event, str) or not isinstance(data.get("payload"), dict):
+            raise ValueError
+        if event == "subscription.charged":
+            for kind in ("subscription", "payment"):
+                if not data["payload"][kind]["entity"]["id"]:
+                    raise ValueError
+    except (ValueError, TypeError, KeyError):
+        raise HTTPException(400, "Invalid event") from None
     ref = request.headers.get("x-razorpay-event-id") or hashlib.sha256(raw).hexdigest()
     async with engine.begin() as c:
         if not await one(

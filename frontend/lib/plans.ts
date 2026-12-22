@@ -1,3 +1,5 @@
+import catalog from "../../backend/app/plans.json";
+
 export type PlanId = "FREE" | "STARTER" | "PRO";
 export type PaidPlanId = "STARTER" | "PRO";
 
@@ -16,65 +18,7 @@ export type Plan = {
     features: string[];
 };
 
-export const PLANS: Plan[] = [
-    {
-        id: "FREE",
-        name: "Free",
-        description: "Try BotWebAI with a single assistant and light usage.",
-        amountRupees: 0,
-        amountPaise: 0,
-        interval: "month",
-        maxBots: 1,
-        maxConversations: 100,
-        showBranding: true,
-        isPaid: false,
-        features: [
-            "1 AI assistant",
-            "100 AI credits monthly",
-            "Chat mode",
-            "BotWebAI branding",
-        ],
-    },
-    {
-        id: "STARTER",
-        name: "Starter",
-        description: "For solo founders launching their first AI assistant.",
-        amountRupees: 999,
-        amountPaise: 99900,
-        interval: "month",
-        maxBots: 1,
-        maxConversations: 1000,
-        showBranding: false,
-        isPaid: true,
-        features: [
-            "1 AI assistant",
-            "1,000 AI credits monthly",
-            "Chat mode",
-            "No BotWebAI branding",
-            "Email support",
-        ],
-    },
-    {
-        id: "PRO",
-        name: "Pro",
-        description: "For growing teams that need more assistants and higher usage.",
-        amountRupees: 1999,
-        amountPaise: 199900,
-        interval: "month",
-        popular: true,
-        maxBots: 2,
-        maxConversations: 2500,
-        showBranding: false,
-        isPaid: true,
-        features: [
-            "2 AI assistants",
-            "2,500 AI credits monthly",
-            "Chat mode",
-            "No BotWebAI branding",
-            "Priority support",
-        ],
-    },
-];
+export const PLANS = catalog as Plan[];
 
 const PLAN_MAP = Object.fromEntries(PLANS.map((plan) => [plan.id, plan])) as Record<
     PlanId,

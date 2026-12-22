@@ -1,37 +1,37 @@
+import json
+from pathlib import Path
+
 from app.db import one, query, required
 
-plans = {"FREE": (1, 100, 0), "STARTER": (1, 1000, 999), "PRO": (2, 2500, 1999)}
+_catalog = {
+    p["id"]: p
+    for p in json.loads((Path(__file__).parents[1] / "plans.json").read_text())
+}
+plans = {
+    k: (v["maxBots"], v["maxConversations"], v["amountRupees"])
+    for k, v in _catalog.items()
+}
 
 
 def catalog(k):
-    bots, credits, price = plans[k]
-    return dict(
-        id=k,
-        name=k.title(),
-        amountRupees=price,
-        amountPaise=price * 100,
-        maxBots=bots,
-        maxConversations=credits,
-        interval="month",
-        isPaid=bool(price),
-        showBranding=not price,
-        popular=k == "PRO",
-        description=f"{k.title()} plan",
-        features=[
-            f"{bots} AI assistant(s)",
-            f"{credits:,} AI credits monthly",
-            "Chat mode",
-            "No branding" if price else "BotWebAI branding",
-        ],
-    )
+    return _catalog[k]
 
 
-async def allowance(uid, c=None):
-    row = await required(
-        """select u.created_at + make_interval(months=>n) as start from users u, lateral generate_series(0,extract(year from age(now(),u.created_at))::int*12+12) n where u.id=:i and u.created_at+make_interval(months=>n)<=now() order by n desc limit 1""",
+async def free_cycle(uid, c=None, at=None):
+    # Anchor both boundaries to signup so a short month never moves the anniversary.
+    return await required(
+        """
+    with account as (select created_at as signup,coalesce(cast(:at as timestamptz),now()) as today from users where id=:i)
+    select signup+make_interval(months=>n) as start,signup+make_interval(months=>n+1) as "end"
+    from account,lateral generate_series(0,extract(year from age(today,signup))::int*12+12) n
+    where signup+make_interval(months=>n)<=today order by n desc limit 1""",
         c,
         i=uid,
+        at=at,
     )
+
+
+async def entitlement(uid, c=None):
     sub = await one(
         """select * from subscriptions where owner=:i and starts<=now() and
     ((status in ('ACTIVE','CANCELLED') and ends>now()) or (status='FAILED' and ends+interval '3 days'>now())) order by starts desc limit 1""",
@@ -46,7 +46,15 @@ async def allowance(uid, c=None):
     plan = sub["plan"] if sub else "FREE"
     if grant and plans[grant["plan"]] > plans[plan]:
         plan = grant["plan"]
-    return plan, sub["starts"] if sub else row["start"]
+    if sub:
+        return plan, sub["starts"], sub["ends"]
+    row = await free_cycle(uid, c)
+    return plan, row["start"], row["end"]
+
+
+async def allowance(uid, c=None):
+    plan, start, _ = await entitlement(uid, c)
+    return plan, start
 
 
 async def reconcile(uid, c=None):
