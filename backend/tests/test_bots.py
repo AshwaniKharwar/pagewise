@@ -76,3 +76,35 @@ async def test_ownership(client, bot):
         b=bot["id"],
     )
     assert (await client.get(path)).status_code == 404
+
+
+async def test_embed_permissions(client, bot):
+    path = "/api/bots/" + bot["id"]
+    allowed = "https://shop.example"
+    response = await client.put(
+        path, json={"allowedOrigin": allowed + ", https://help.example/"}
+    )
+    assert response.is_success
+    client.cookies.clear()
+    headers = {"Origin": allowed, "X-Widget-Api-Key": bot["widgetApiKey"]}
+    config = "/api/widget/config/" + bot["botName"]
+    assert (await client.get(config, headers=headers)).is_success
+    assert (
+        await client.get(config, headers={**headers, "Origin": "https://other.example"})
+    ).status_code == 403
+    assert (await client.get(config, headers={"Origin": allowed})).status_code == 401
+    registered = await client.post(
+        "/api/chat/visitor/register",
+        json={"botId": bot["id"], "visitorToken": "sample"},
+        headers=headers,
+    )
+    visitor = registered.json()
+    history = "/api/chat/" + bot["id"] + "?visitorId=" + visitor["id"]
+    headers["X-Visitor-Credential"] = visitor["credential"]
+    assert (await client.get(history, headers=headers)).json() == []
+    from app.db import query
+
+    await query("update bots set widget_key='new' where id=:b", b=bot["id"])
+    assert (await client.get(config, headers=headers)).status_code == 401
+    headers["X-Widget-Api-Key"] = "new"
+    assert (await client.get(history, headers=headers)).status_code == 401
