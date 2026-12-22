@@ -28,13 +28,15 @@ async def target(id):
 async def users(a=Depends(admin)):
     result = []
     for u in await query(
-        "select * from users where role='USER' order by created_at desc"
+        "select * from users where role='USER' or (:super and role='ADMIN') order by created_at desc",
+        super=a["role"] == "SUPER_ADMIN",
     ):
         details = await billing.summary(u["id"])
         usage = details["usage"]
         result.append(
             dict(
                 **auth.public(u),
+                suspended=u["suspended"],
                 botCount=usage["bots"],
                 conversationCount=usage["conversations"],
                 updatedAt=u["created_at"],
@@ -68,7 +70,19 @@ async def profile(id: UUID, a=Depends(admin)):
         for b in owned
     ]
     return dict(
-        user={**auth.public(u), "updatedAt": u["created_at"]},
+        user={
+            **auth.public(u),
+            "updatedAt": u["created_at"],
+            "suspended": u["suspended"],
+        },
+        canChangeRole=a["role"] == "SUPER_ADMIN"
+        and u["role"] != "SUPER_ADMIN"
+        and a["id"] != id,
+        audit=await query(
+            "select event,actor,created_at from audit where target=:i or target in (select id::text from bots where user_id=:u) order by id desc limit 50",
+            i=str(id),
+            u=id,
+        ),
         bots=summaries,
         usage=dict(
             **usage, botCount=usage["bots"], conversationCount=usage["conversations"]
@@ -76,7 +90,9 @@ async def profile(id: UUID, a=Depends(admin)):
         planId=account["effectivePlan"]["id"],
         subscription=account["subscription"],
         payments=(await billing.history(u))["payments"],
-        grants=await query("select * from grants where owner=:i", i=id),
+        grants=await query(
+            "select * from grants where owner=:i order by expires desc", i=id
+        ),
     )
 
 
@@ -95,10 +111,18 @@ async def grant(id: UUID, p: Grant, a=Depends(admin)):
         raise HTTPException(403, "Protected account")
     now = datetime.now(timezone.utc)
     expiry = p.expiresAt or now + timedelta(days=30)
-    if p.planId not in plans.plans or not expiry.tzinfo or expiry <= now:
+    if (
+        not p.reason.strip()
+        or p.planId not in plans.plans
+        or not expiry.tzinfo
+        or expiry <= now
+    ):
         raise HTTPException(400, "Invalid grant")
     async with engine.begin() as c:
-        await one("select id from users where id=:i for update", c, i=id)
+        if not await one(
+            "select id from users where id=:i and role='USER' for update", c, i=id
+        ):
+            raise HTTPException(403, "Protected account")
         await query(
             "update grants set revoked=now() where owner=:i and revoked is null",
             c,

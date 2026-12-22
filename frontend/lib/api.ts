@@ -394,6 +394,11 @@ export const api = {
     getAdminUser: (userId: string) => fetchApi(`/api/admin/users/${userId}`),
     deleteAdminUser: (userId: string) =>
         fetchApi(`/api/admin/users/${userId}`, { method: "DELETE" }),
+    updateAdminAccess: (userId: string, changes: {role?: string; suspended?: boolean}) =>
+        fetchApi(`/api/admin/users/${userId}/access`, {
+            method: "PATCH",
+            body: JSON.stringify(changes),
+        }),
     setAdminUserPlan: (userId: string, planId: string, reason: string, expiresAt?: string) =>
         fetchApi(`/api/admin/users/${userId}/plan`, {
             method: "PATCH",

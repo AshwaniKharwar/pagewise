@@ -81,3 +81,36 @@ async def test_admin_journeys(client, owner, bot):
     ).is_success
     assert (await client.patch(path, json={"role": "SUPER_ADMIN"})).status_code == 403
     assert (await client.get("/api/sentry-example-api")).status_code == 410
+
+
+async def test_access_visibility_and_history(client, owner):
+    await query(
+        "update users set role='SUPER_ADMIN',mfa='enrolled' where id=:i", i=owner["id"]
+    )
+    target = await one(
+        "insert into users(email,name) values(gen_random_uuid()::text,'Other') returning id"
+    )
+    uid = str(target["id"])
+    path = "/api/admin/users/" + uid
+    assert (
+        await client.patch(path + "/plan", json=dict(planId="PRO", reason="Trial"))
+    ).is_success
+    assert (
+        await client.patch(path + "/plan", json=dict(planId="FREE", reason="Completed"))
+    ).is_success
+    assert (await client.patch(path + "/access", json=dict(role="ADMIN"))).is_success
+    profile = (await client.get(path)).json()
+    assert profile["canChangeRole"] and profile["grants"][0]["revoked"]
+    assert [row["event"] for row in profile["audit"]] == [
+        "access-change",
+        "grant-FREE",
+        "grant-PRO",
+    ]
+    assert (
+        await client.patch(path + "/plan", json=dict(planId="PRO"))
+    ).status_code == 403
+    await query("update users set role='ADMIN' where id=:i", i=owner["id"])
+    assert not (await client.get(path)).json()["canChangeRole"]
+    assert (
+        await client.patch(path + "/access", json=dict(suspended=True))
+    ).status_code == 403

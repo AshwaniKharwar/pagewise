@@ -19,6 +19,8 @@ import {
 import { Loader2, Search, Trash2, Users } from "lucide-react";
 
 type AdminUserRow = {
+    role: string;
+    suspended: boolean;
     id: string;
     name: string;
     email: string;
@@ -165,7 +167,7 @@ export default function AdminUsersPage() {
                                     <th className="px-4 py-3 font-medium">User</th>
                                     <th className="px-4 py-3 font-medium">Plan</th>
                                     <th className="px-4 py-3 font-medium">Bots</th>
-                                    <th className="px-4 py-3 font-medium">Chats (30d)</th>
+                                    <th className="px-4 py-3 font-medium">AI credits used</th>
                                     <th className="px-4 py-3 font-medium">Joined</th>
                                     <th className="px-4 py-3 font-medium text-right">Actions</th>
                                 </tr>
@@ -183,7 +185,7 @@ export default function AdminUsersPage() {
                                                     {user.name?.charAt(0)?.toUpperCase() || "U"}
                                                 </div>
                                                 <div className="min-w-0">
-                                                    <p className="font-medium truncate">{user.name}</p>
+                                                    <p className="font-medium truncate">{user.name} {user.role === "ADMIN" && "· Admin"} {user.suspended && "· Suspended"}</p>
                                                     <p className="text-xs text-muted-foreground truncate">
                                                         {user.email}
                                                     </p>
@@ -204,6 +206,7 @@ export default function AdminUsersPage() {
                                             <Button
                                                 size="sm"
                                                 variant="destructive"
+                                                disabled={user.role !== "USER"}
                                                 className="gap-1.5"
                                                 onClick={(e) => openDeleteDialog(user, e)}
                                             >

@@ -26,7 +26,12 @@ import {
 type PlanId = "FREE" | "STARTER" | "PRO";
 
 type AdminUserDetail = {
+    canChangeRole: boolean;
+    grants: {id:string; plan:PlanId; actor:string; reason:string; expires:string; revoked:string|null}[];
+    audit: {event:string; actor:string; created_at:string}[];
     user: {
+        role: string;
+        suspended: boolean;
         id: string;
         name: string;
         email: string;
@@ -88,7 +93,7 @@ export default function AdminUserDetailPage({
             try {
                 const response = await api.getAdminUser(userId);
                 setData(response);
-                setSelectedPlan(response.planId);
+                setSelectedPlan(response.grants.find((g: AdminUserDetail["grants"][number]) => !g.revoked && Date.parse(g.expires) > Date.now())?.plan ?? "FREE");
             } catch (error) {
                 console.error("Failed to load user:", error);
             } finally {
@@ -104,17 +109,29 @@ export default function AdminUserDetailPage({
         setPlanMessage(null);
         try {
             const result = await api.setAdminUserPlan(userId, selectedPlan,reason,expiry?new Date(expiry).toISOString():undefined);
-            setData({
-                ...data,
-                planId: result.planId,
-                subscription: result.subscription,
-            });
-            setPlanMessage(`Plan updated to ${result.planId}`);
+            setData(await api.getAdminUser(userId));
+            setReason("");
+            setExpiry("");
+            setPlanMessage(`Grant updated. Effective plan is ${result.planId}.`);
         } catch (error) {
             console.error("Failed to update plan:", error);
             setPlanMessage(
                 error instanceof Error ? error.message : "Failed to update plan"
             );
+        } finally {
+            setSavingPlan(false);
+        }
+    };
+
+    const updateAccess = async (change: {role?: string; suspended?: boolean}) => {
+        if (!window.confirm("Change this account’s access and sign it out of all sessions?")) return;
+        setSavingPlan(true);
+        try {
+            await api.updateAdminAccess(userId, change);
+            setData(await api.getAdminUser(userId));
+            setPlanMessage("Access updated.");
+        } catch (error) {
+            setPlanMessage(error instanceof Error ? error.message : "Could not update access");
         } finally {
             setSavingPlan(false);
         }
@@ -183,7 +200,7 @@ export default function AdminUserDetailPage({
                     <CardTitle>Billing</CardTitle>
                     <CardDescription>Complimentary access only. Free revokes the grant. Paid billing stays unchanged.</CardDescription>
                 </CardHeader>
-                <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                {user.role === "USER" && <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end">
                     <div className="space-y-2 flex-1">
                         <label className="text-sm font-medium">Plan</label>
                         <Select
@@ -214,12 +231,35 @@ export default function AdminUserDetailPage({
                         )}
                         Update grant
                     </Button>
+                </CardContent>}
+                <CardContent className="flex flex-wrap items-center gap-3">
+                    <Badge>{user.role} · {user.suspended ? "Suspended" : "Active"}</Badge>
+                    {data.canChangeRole && <Button variant="outline" disabled={savingPlan} onClick={() => updateAccess({role: user.role === "ADMIN" ? "USER" : "ADMIN"})}>
+                        {user.role === "ADMIN" ? "Remove admin role" : "Make admin"}
+                    </Button>}
+                    {(user.role === "USER" || data.canChangeRole) && <Button variant="outline" disabled={savingPlan} onClick={() => updateAccess({suspended: !user.suspended})}>
+                        {user.suspended ? "Restore access" : "Suspend access"}
+                    </Button>}
                 </CardContent>
                 {planMessage && (
                     <CardContent className="pt-0 text-sm text-muted-foreground">
                         {planMessage}
                     </CardContent>
                 )}
+            </Card>
+
+            <Card>
+                <CardHeader><CardTitle>Grant history</CardTitle></CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                    {data.grants.length === 0 && <p>No grants recorded.</p>}
+                    {data.grants.map(g => <div key={g.id} className="break-words">
+                        <strong>{g.plan}</strong> · {g.reason}
+                        <p className="text-muted-foreground">{g.revoked ? "Revoked" : Date.parse(g.expires) <= Date.now() ? "Expired" : "Expires"} {new Date(g.revoked ?? g.expires).toLocaleString()} · Granted by {g.actor}</p>
+                    </div>)}
+                    <details><summary className="cursor-pointer">Recent administrative activity</summary>
+                        {data.audit.map((entry, index) => <p key={index} className="mt-2 break-words">{new Date(entry.created_at).toLocaleString()} · {entry.event} · {entry.actor}</p>)}
+                    </details>
+                </CardContent>
             </Card>
 
             <Card>
