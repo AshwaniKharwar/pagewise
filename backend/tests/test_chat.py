@@ -104,3 +104,92 @@ async def test_provider_contract(client, bot, monkeypatch):
     )
     assert r.json()["response"] == "Refunds"
     assert "Refund available" in calls[0]["contents"]
+
+
+def test_history_budget():
+    import json
+
+    turns = [
+        dict(message="अच्छा", response="yes"),
+        dict(message="old", response="x" * 5000),
+    ]
+    recent = chat.recent_context(turns, 100)
+    assert len(recent.encode()) <= 100 and json.loads(recent) == turns[:1]
+
+
+async def test_scoped_retrieval_and_fallback(client, bot, owner, monkeypatch):
+    from app.db import query
+
+    async def embed(texts, bot=None):
+        def vector(t):
+            terms = ("returns", "contact", "वापसी", "unknown")
+            return [float(w in t.lower()) for w in terms] + [0.0] * 1532
+
+        return [vector(t) for t in texts]
+
+    monkeypatch.setattr(rag, "embed", embed)
+    other = await one(
+        "insert into bots(user_id,bot_name,settings,widget_key) values(:u,gen_random_uuid()::text,'{}',gen_random_uuid()::text) returning id",
+        u=owner["id"],
+    )
+    for bid, terms in [
+        (
+            bot["id"],
+            [
+                "Returns within 30 days",
+                "Contact us at support@example.com",
+                "वापसी 30 दिन",
+            ],
+        ),
+        (str(other["id"]), ["Returns within 99 days"]),
+    ]:
+        r = await client.post(
+            "/api/knowledge/url/save-batch",
+            json=dict(botId=bid, sources=[dict(name=t, content=t) for t in terms]),
+        )
+        assert all(s["success"] for s in r.json()["syncResults"])
+    for question, answer in [
+        ("returns", "30 days"),
+        ("contact", "support@example.com"),
+        ("वापसी", "30 दिन"),
+    ]:
+        hits = await rag.retrieve(bot["id"], question)
+        assert len(hits) == 1 and answer in hits[0]
+    assert await rag.retrieve(bot["id"], "unknown") == []
+    monkeypatch.setenv("EMBEDDING_MODEL", "changed")
+    assert await rag.retrieve(bot["id"], "returns") == []
+    contacts = [dict(type="EMAIL", value="support@example.com")]
+    await client.put("/api/bots/" + bot["id"], json=dict(fallbackContacts=contacts))
+
+    async def voice(*args):
+        return "unknown"
+
+    monkeypatch.setattr(chat, "transcribe", voice)
+    p = dict(botId=bot["id"], audioData="sample", requestId="same")
+    for _ in range(2):
+        result = await client.post("/api/chat/voice", json=p)
+        assert result.json()["fallbackContacts"] == contacts
+    assert len(await query("select * from credits where bot_id=:b", b=bot["id"])) == 1
+
+
+async def test_dimension_validation(monkeypatch):
+    from types import SimpleNamespace
+
+    import openai
+    import pytest
+
+    class Provider:
+        async def __aenter__(self):
+            return SimpleNamespace(embeddings=self)
+
+        async def __aexit__(self, *args):
+            pass
+
+        async def create(self, **kw):
+            assert kw["dimensions"] == 1536
+            return SimpleNamespace(data=[SimpleNamespace(embedding=[1.0])])
+
+    monkeypatch.setenv("EMBEDDING_PROVIDER", "openai")
+    monkeypatch.setattr(openai, "AsyncOpenAI", Provider)
+    with pytest.raises(ValueError, match="dimension"):
+        await rag.embed(["query"])

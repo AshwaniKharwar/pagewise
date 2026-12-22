@@ -118,9 +118,9 @@ fields = 'id,bot_id as "botId",visitor_id as "visitorId",session_id as "sessionI
 
 async def history(bot, v, s=None):
     return await query(
-        "select "
+        "select * from (select "
         + fields
-        + " from conversations where bot_id=:b and visitor_id is not distinct from cast(:v as uuid) and (:check=false or session_id=:s) order by created_at limit 50",
+        + """ from conversations where bot_id=:b and visitor_id is not distinct from cast(:v as uuid) and (:check=false or session_id=:s) order by created_at desc,id desc limit 50) recent order by "createdAt",id""",
         b=bot,
         v=v,
         s=s,
@@ -273,11 +273,26 @@ async def transcribe(body):
         return result.text or ""
 
 
+def recent_context(rows, budget=2048):
+    """Bound whole turns by UTF-8 bytes as a conservative token upper bound."""
+    turns = []
+    remaining = budget - 2
+    for row in rows:
+        turn = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+        remaining -= len(turn.encode()) + bool(turns)
+        if remaining < 0:
+            break
+        turns.append(turn)
+    return "[" + ",".join(reversed(turns)) + "]"
+
+
 async def frames(b, p, key, voice) -> AsyncIterator[dict]:
     started = time.monotonic()
     committed = False
     try:
         message = await transcribe(dict(p, botId=b["id"])) if voice else p["message"]
+        if not message.strip():
+            raise ValueError("Empty message")
         vid = p.get("visitorId") or None
         sid = p.get("sessionId") or key
         recent = await query(
@@ -296,9 +311,7 @@ async def frames(b, p, key, voice) -> AsyncIterator[dict]:
                 contacts = b["settings"].get("fallbackContacts") or []
             else:
                 answer = ""
-                async for piece in generate(
-                    b, message, ctx, json.dumps(recent[::-1])[-6000:]
-                ):
+                async for piece in generate(b, message, ctx, recent_context(recent)):
                     answer += piece
                     yield dict(type="token", text=piece)
                 if not answer:
@@ -361,7 +374,8 @@ async def frames(b, p, key, voice) -> AsyncIterator[dict]:
 @router.post("/voice")
 async def ask(request: Request, body: dict):
     voice = request.url.path.endswith("/voice")
-    if not body.get("audioData" if voice else "message"):
+    value = body.get("audioData" if voice else "message")
+    if not isinstance(value, str) or not value.strip():
         raise HTTPException(400, "Missing input")
     b = await find(request, body)
     v = body.get("visitorId")
@@ -380,8 +394,12 @@ async def ask(request: Request, body: dict):
         or body.get("requestId")
         or secrets.token_hex(16)
     )
+    if not isinstance(key, str) or len(key) > 200:
+        raise HTTPException(400, "Invalid request ID")
     cached = await reserve(
-        b, key, auth.digest(json.dumps(body, sort_keys=True) + str(b["id"]))
+        b,
+        key,
+        auth.digest(request.url.path + json.dumps(body, sort_keys=True) + str(b["id"])),
     )
     if voice:
         if cached:

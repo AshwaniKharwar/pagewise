@@ -194,7 +194,7 @@ async def retrieve(bot, text):
 
     lexical = """select c.content,ts_rank(to_tsvector('simple',c.content),plainto_tsquery('simple',:q)) as score
     from chunks c join sources s on s.id=c.source_id and c.version=s.active_version
-    where s.bot_id=:b and to_tsvector('simple',c.content) @@ plainto_tsquery('simple',:q) order by score desc limit 5"""
+    where s.bot_id=:b and c.model=:m and to_tsvector('simple',c.content) @@ plainto_tsquery('simple',:q) order by score desc limit 5"""
 
     async def semantic():
         vec = (await embed([text], bot))[0]
@@ -207,9 +207,9 @@ async def retrieve(bot, text):
             m=model(),
         )
 
-    searches = [semantic(), query(lexical, b=bot, q=text)]
+    searches = [semantic(), query(lexical, b=bot, m=model(), q=text)]
     if re.search(r"contact|support|reach|email", text, re.I):
-        searches.append(query(lexical, b=bot, q="contact"))
+        searches.append(query(lexical, b=bot, m=model(), q="contact"))
     results = await asyncio.gather(*searches, return_exceptions=True)
     scores = {}
     if all(isinstance(group, BaseException) for group in results):
