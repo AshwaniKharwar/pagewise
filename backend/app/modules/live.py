@@ -48,6 +48,7 @@ async def config(name: str, request: Request):
     b = await chat.find(request, dict(botName=name))
     plan, _ = await plans.allowance(b["user_id"])
     count = await required("select count(*) from sources where bot_id=:i", i=b["id"])
+    alias = await one("select slug from bot_aliases where bot_id=:i", i=b["id"])
     return {
         **{
             k: v
@@ -60,6 +61,7 @@ async def config(name: str, request: Request):
         "knowledgeSourcesCount": count["count"],
         "showBranding": plan == "FREE",
         "liveChatAvailable": plan == "PRO" and b["settings"].get("humanChatEnabled"),
+        **({"storageSlug": alias["slug"]} if alias else {}),
     }
 
 

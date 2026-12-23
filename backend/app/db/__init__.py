@@ -5,10 +5,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-url = os.getenv("BOTWEB_DATABASE", "postgresql+psycopg:///botweb_dev")
+url = (
+    os.getenv("PAGEWISE_DATABASE")
+    or os.getenv("BOTWEB_DATABASE")
+    or "postgresql+psycopg:///pagewise_dev"
+)
 engine = (
     create_async_engine(url, poolclass=NullPool)
-    if os.getenv("BOTWEB_TEST")
+    if os.getenv("PAGEWISE_TEST") or os.getenv("BOTWEB_TEST")
     else create_async_engine(url, pool_pre_ping=True)
 )
 

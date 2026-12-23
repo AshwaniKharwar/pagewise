@@ -72,7 +72,7 @@ export default function DashboardLayout({
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="animate-pulse flex items-center gap-2 text-muted-foreground">
-                    <BrandLogo className="size-8" label="BotWebAI" />
+                    <BrandLogo className="size-8" label="Pagewise" />
                     <span>Setting up your account...</span>
                 </div>
             </div>
@@ -114,9 +114,9 @@ export default function DashboardLayout({
                 <div className="flex flex-col h-full">
                     <div className={`flex items-center justify-between p-4 h-16 ${isCollapsed ? "lg:justify-center" : ""}`}>
                         <Link href="/" className="flex items-center gap-2 overflow-hidden shrink-0">
-                            <BrandLogo className="size-8" label="BotWebAI" />
+                            <BrandLogo className="size-8" label="Pagewise" />
                             <span className={`font-semibold text-lg tracking-tight transition-all duration-300 ease-in-out whitespace-nowrap overflow-hidden ${isCollapsed ? "lg:opacity-0 lg:max-w-0 lg:pointer-events-none" : "opacity-100 max-w-48"}`}>
-                                BotWebAI
+                                Pagewise
                             </span>
                         </Link>
                         <Button

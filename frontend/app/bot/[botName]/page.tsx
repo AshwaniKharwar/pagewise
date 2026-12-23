@@ -6,6 +6,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { RouteSkeleton } from "@/components/RouteSkeleton";
 import { formatTimeAgo } from "@/lib/format-time-ago";
+import { LEGACY_SITE_ASSISTANT_SLUG, SITE_ASSISTANT_SLUG } from "@/lib/site-assistant";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -110,7 +111,8 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
   const sessionIdRef = useRef<string>("");
   if (!sessionIdRef.current) {
     if (typeof window !== "undefined") {
-      const key = `ttw:bot-session:${botName}`;
+      const storageSlug = botName === SITE_ASSISTANT_SLUG ? LEGACY_SITE_ASSISTANT_SLUG : botName;
+      const key = `ttw:bot-session:${storageSlug}`;
       let existing = window.sessionStorage.getItem(key);
       if (!existing) {
         existing = `sess_${crypto.randomUUID()}`;
@@ -961,7 +963,7 @@ export default function ChatbotPage({ params }: { params: Promise<{ botName: str
                   rel="noopener noreferrer"
                   className="hover:underline font-semibold"
                 >
-                  BotWebAI
+                  Pagewise
                 </a>
               </p>
             )}

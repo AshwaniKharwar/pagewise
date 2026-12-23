@@ -1,6 +1,6 @@
 # Homepage demo rehearsal
 
-The scene adapts the `ai-chat` example from Stageshow 1.1.1 (`299140f`). It keeps the typed question, lookup, streamed reply, and source reveal. The artwork uses BotWebAI’s widget over the installation guide, with a tighter crop at phone widths. The completed answer is the opening still. Playback starts when a visitor selects **Watch demo** and holds the answer until replay.
+The scene adapts the `ai-chat` example from Stageshow 1.1.1 (`299140f`). It keeps the typed question, lookup, streamed reply, and source reveal. The artwork uses Pagewise’s widget over the installation guide, with a tighter crop at phone widths. The completed answer is the opening still. Playback starts when a visitor selects **Watch demo** and holds the answer until replay.
 
 ## Browser checks
 

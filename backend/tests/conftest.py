@@ -2,7 +2,9 @@ import os
 
 os.environ["AUTH_SECRET"] = "test" * 12
 
-os.environ.update(BOTWEB_TEST="1", BOTWEB_DATABASE="postgresql+psycopg:///botweb_test")
+os.environ.update(
+    PAGEWISE_TEST="1", PAGEWISE_DATABASE="postgresql+psycopg:///pagewise_test"
+)
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -35,7 +37,7 @@ async def owner(client, monkeypatch, tmp_path):
     res = Response()
     await login(u, "", res)
     client.cookies.set(
-        "botweb_session", res.headers["set-cookie"].split(";")[0].split("=")[1]
+        "pagewise_session", res.headers["set-cookie"].split(";")[0].split("=")[1]
     )
     return u
 

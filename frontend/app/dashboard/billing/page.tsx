@@ -362,7 +362,7 @@ export default function BillingPage() {
                                     {plan.isPaid ? (
                                         <RazorpayCheckout
                                             planId={plan.id as PaidPlanId}
-                                            description={`BotWebAI ${plan.name} plan`}
+                                            description={`Pagewise ${plan.name} plan`}
                                             label={
                                                 current
                                                     ? `Renew ${formatPlanPrice(plan)}`

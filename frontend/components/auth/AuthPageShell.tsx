@@ -20,7 +20,7 @@ export function AuthPageShell({ title, description, alternate, showMobilePreview
       <header className="mx-auto flex w-full max-w-[1320px] items-center justify-between gap-3 px-5 py-4 sm:px-8 lg:px-10 lg:py-6">
         <Link href="/" className="flex items-center gap-2.5 rounded-lg text-lg font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
           <BrandLogo className="size-8" />
-          BotWebAI
+          Pagewise
         </Link>
         <Button asChild variant="outline" className="h-10 rounded-full bg-card px-4 font-semibold shadow-none">
           <Link href={alternate.href}>{alternate.label}</Link>
@@ -65,7 +65,7 @@ export function AuthPageShell({ title, description, alternate, showMobilePreview
       </main>
 
       <footer className="mx-auto w-full max-w-[1320px] px-5 py-5 text-xs text-muted-foreground sm:px-8 lg:px-10">
-        © {new Date().getFullYear()} BotWebAI
+        © {new Date().getFullYear()} Pagewise
       </footer>
     </div>
   );

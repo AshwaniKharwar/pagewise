@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { ArrowUp, BookOpen, Bot, Play, RotateCcw, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { SITE_NAME } from "@/lib/seo";
 import { useReducedMotion } from "./stageshow/reduced-motion";
 import { Stage, type LookTokens } from "./stageshow/stage";
 import type { Act } from "./stageshow/act";
@@ -103,7 +104,7 @@ export function HeroChatDemo() {
   return (
     <figure className={styles.figure}>
       <figcaption className="sr-only">
-        Sample BotWebAI conversation. A visitor asks, “{question}” The assistant answers from the setup guide. {answer}
+        Sample Pagewise conversation. A visitor asks, “{question}” The assistant answers from the setup guide. {answer}
       </figcaption>
 
       <div className={styles.controls}>
@@ -137,7 +138,7 @@ export function HeroChatDemo() {
         >
           {(scene) => (
             <>
-              <Window className={styles.browser} url="botwebai.com/docs" urlShape="pill" lights="grey">
+              <Window className={styles.browser} url={`${SITE_NAME} Docs`} urlShape="pill" lights="grey">
                 <div className={styles.document}>
                   <BookOpen size={18} />
                   <div className={styles.documentTitle}>Install the widget</div>
@@ -151,7 +152,7 @@ export function HeroChatDemo() {
               <Card className={styles.widget} pad="small" flush>
                 <div className={styles.header}>
                   <div>
-                    <div className={styles.assistantName}>BotWebAI</div>
+                    <div className={styles.assistantName}>Pagewise</div>
                     <div className={styles.assistantDescription}>Website assistant</div>
                   </div>
                   <span className={styles.assistantIcon}><Bot size={20} /></span>

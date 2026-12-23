@@ -26,6 +26,7 @@ import { MarketingFooter } from "@/components/MarketingFooter";
 import { MarketingNav } from "@/components/MarketingNav";
 import { Button } from "@/components/ui/button";
 import { formatPlanPrice, PLANS } from "@/lib/plans";
+import { WIDGET_EMBED_EXAMPLE } from "@/lib/site-assistant";
 import { cn } from "@/lib/utils";
 
 const stats = [
@@ -76,12 +77,6 @@ const steps = [
   },
 ];
 
-const widgetEmbedSnippet = `<script
-  src="https://botwebai.com/api/widget/widget.js"
-  data-bot="bot-name"
-  data-api-key="ttw_0b5e3a4619d048b7495af65573"
-></script>`;
-
 const ragPipeline = [
   { icon: FileText, label: "Knowledge Sources", sub: "PDF, TXT, URLs" },
   { icon: Layers, label: "Smart Chunking", sub: "1,000 tokens + overlap" },
@@ -113,7 +108,7 @@ const securityItems = [
 const testimonials = [
   {
     quote:
-      "We considered building RAG in-house. The estimate was 4 months and two senior engineers. BotWebAI gave us grounded AI support in a single afternoon.",
+      "We considered building RAG in-house. The estimate was 4 months and two senior engineers. Pagewise gave us grounded AI support in a single afternoon.",
     name: "James Miller",
     role: "CTO, SaaS startup",
     result: "Months of eng → one afternoon",
@@ -137,7 +132,7 @@ const testimonials = [
 const faqs = [
   {
     q: "Will the AI give wrong answers?",
-    a: "BotWebAI uses RAG-grounded resolution from your verified knowledge base. When confidence is low, it escalates to your team with full context.",
+    a: "Pagewise uses RAG-grounded resolution from your verified knowledge base. When confidence is low, it escalates to your team with full context.",
   },
   {
     q: "How long does setup take?",
@@ -190,7 +185,7 @@ export default function LandingPage() {
               Turn your docs <span className="block text-brand">into answers.</span>
             </h1>
             <p className="mt-5 max-w-[28rem] text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Give visitors answers from your website, help center, and PDFs. Add the BotWebAI chat widget with a single script.
+              Give visitors answers from your website, help center, and PDFs. Add the Pagewise chat widget with a single script.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className="group h-12 px-5 sm:px-7" id="hero-get-started">
@@ -313,11 +308,11 @@ export default function LandingPage() {
                 <span className="font-mono text-xs text-muted-foreground">layout.html</span>
                 <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-wider text-brand uppercase">
                   <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                  Ready
+                  Example
                 </span>
               </div>
               <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-foreground">
-{widgetEmbedSnippet}
+{WIDGET_EMBED_EXAMPLE}
               </pre>
             </div>
           </div>
@@ -604,7 +599,7 @@ export default function LandingPage() {
             <span className="text-muted-foreground">something great?</span>
           </h2>
           <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
-            Join teams shipping faster support with BotWebAI. Start free, scale infinitely.
+            Join teams shipping faster support with Pagewise. Start free, scale infinitely.
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Button

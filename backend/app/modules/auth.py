@@ -3,8 +3,11 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import secrets
+from email.headerregistry import Address
 from email.message import EmailMessage
+from email.utils import parseaddr
 
 import aiosmtplib
 import pyotp
@@ -21,6 +24,9 @@ router = APIRouter(prefix="/api/auth")
 passwords = PasswordHash.recommended()
 key = os.getenv("AUTH_SECRET", "").encode()
 origin = os.getenv("APP_URL", "http://localhost:3000")
+SESSION_COOKIE = "pagewise_session"
+LEGACY_SESSION_COOKIE = "botweb_session"
+SESSION_COOKIES = (SESSION_COOKIE, LEGACY_SESSION_COOKIE)
 
 
 def digest(s):
@@ -58,7 +64,16 @@ async def limit(k, n, seconds=3600):
 async def mail(to, subject, body):
     msg = EmailMessage()
     msg["To"] = to
-    msg["From"] = os.getenv("SMTP_FROM", "local@localhost")
+    sender = os.getenv("SMTP_FROM", "local@localhost")
+    display_name, address = parseaddr(sender)
+    pagewise_name = re.sub(
+        r"\bbot[ ._-]*web[ ._-]*ai\b", "Pagewise", display_name, flags=re.I
+    )
+    msg["From"] = (
+        str(Address(pagewise_name, addr_spec=address))
+        if pagewise_name != display_name
+        else sender
+    )
     msg["Subject"] = subject
     msg.set_content(body)
     if not os.getenv("SMTP_HOST"):
@@ -131,7 +146,7 @@ async def issue(req, p, purpose, resend=False):
     )
     await mail(
         email,
-        "BotWebAI verification",
+        "Pagewise verification",
         f"Your code is {code}. It expires in 10 minutes.",
     )
     return dict(success=True, email=email)
@@ -210,7 +225,9 @@ def public(u):
 
 
 async def current(request: HTTPConnection):
-    token = request.cookies.get("botweb_session")
+    token = request.cookies.get(SESSION_COOKIE) or request.cookies.get(
+        LEGACY_SESSION_COOKIE
+    )
     if not token:
         return None
     return await one(
@@ -229,21 +246,39 @@ async def user(request: Request):
 
 
 @router.get("/get-session")
-async def session(request: Request):
+async def session(request: Request, response: Response):
     u = await current(request)
-    return (
-        dict(user=public(u), session=dict(id=u["sid"], userId=u["id"])) if u else None
-    )
+    if not u:
+        return None
+    legacy_token = request.cookies.get(LEGACY_SESSION_COOKIE)
+    if legacy_token and not request.cookies.get(SESSION_COOKIE):
+        set_session_cookie(response, legacy_token)
+    return dict(user=public(u), session=dict(id=u["sid"], userId=u["id"]))
 
 
 @router.post("/sign-out")
 async def logout(request: Request, response: Response):
-    await query(
-        "delete from sessions where token=:t",
-        t=digest(request.cookies.get("botweb_session", "")),
-    )
-    response.delete_cookie("botweb_session")
+    tokens = [
+        digest(request.cookies[name])
+        for name in SESSION_COOKIES
+        if request.cookies.get(name)
+    ]
+    if tokens:
+        await query("delete from sessions where token=any(:tokens)", tokens=tokens)
+    for name in SESSION_COOKIES:
+        response.delete_cookie(name)
     return {"success": True}
+
+
+def set_session_cookie(response: Response, token: str):
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=2592000,
+        httponly=True,
+        secure=origin.startswith("https:"),
+        samesite="lax",
+    )
 
 
 async def login(u, factor, response):
@@ -281,14 +316,7 @@ async def login(u, factor, response):
     await query(
         "insert into sessions(user_id,token) values(:i,:t)", i=u["id"], t=digest(token)
     )
-    response.set_cookie(
-        "botweb_session",
-        token,
-        max_age=2592000,
-        httponly=True,
-        secure=origin.startswith("https:"),
-        samesite="lax",
-    )
+    set_session_cookie(response, token)
     await audit("login", u["id"])
     return dict(user=public(u))
 

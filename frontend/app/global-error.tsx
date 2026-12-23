@@ -28,7 +28,7 @@ export default function GlobalError({
         <main>
           <div className="recovery">
             <h1>Something went wrong</h1>
-            <p>Try reloading this part of BotWebAI.</p>
+            <p>Try reloading this part of Pagewise.</p>
             <button type="button" onClick={reset}>Try again</button>
           </div>
         </main>

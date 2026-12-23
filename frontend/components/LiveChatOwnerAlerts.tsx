@@ -11,14 +11,15 @@ import { Headset, MessageSquare, X } from "lucide-react";
 const POLL_MS = 4000;
 const TOKEN_REFRESH_MS = 10 * 60 * 1000;
 const ALARM_BURSTS = 8;
-const SEEN_REQUESTS_KEY = "botwebai:live-seen-requests";
+const SEEN_REQUESTS_KEY = "pagewise:live-seen-requests";
+const LEGACY_SEEN_REQUESTS_KEY = "botwebai:live-seen-requests";
 const WS_RECONNECT_MIN_MS = 2000;
 const WS_RECONNECT_MAX_MS = 30000;
 
 function loadSeenRequestIds(): Set<string> {
     if (typeof window === "undefined") return new Set();
     try {
-        const raw = sessionStorage.getItem(SEEN_REQUESTS_KEY);
+        const raw = sessionStorage.getItem(SEEN_REQUESTS_KEY) ?? sessionStorage.getItem(LEGACY_SEEN_REQUESTS_KEY);
         if (!raw) return new Set();
         const parsed = JSON.parse(raw) as unknown;
         return Array.isArray(parsed) ? new Set(parsed.filter((id) => typeof id === "string")) : new Set();
@@ -31,6 +32,7 @@ function persistSeenRequestIds(ids: Set<string>) {
     if (typeof window === "undefined") return;
     try {
         sessionStorage.setItem(SEEN_REQUESTS_KEY, JSON.stringify([...ids].slice(-200)));
+        sessionStorage.removeItem(LEGACY_SEEN_REQUESTS_KEY);
     } catch {
         /* ignore quota */
     }

@@ -1,12 +1,14 @@
-.PHONY: setup migrate test dev worker lint browser-test
+.PHONY: setup migrate rename-local-databases test dev worker lint browser-test
 setup:
 	@test -f backend/.env || (umask 077; printf "AUTH_SECRET=%s\nLOCAL_MAIL=1\nBROWSER_CHANNEL=chrome\n" "$$(openssl rand -hex 32)" > backend/.env)
 	cd backend && uv sync --locked
 	cd frontend && npm ci
 migrate:
 	cd backend && uv run alembic upgrade head && uv run alembic current
+rename-local-databases:
+	psql -X --dbname=postgres --set=ON_ERROR_STOP=1 --file=backend/migrations/rename-local-databases.sql
 test:
-	cd backend && BOTWEB_DATABASE=postgresql+psycopg:///botweb_test uv run alembic upgrade head && uv run pytest -q --cov=app --cov-fail-under=80
+	cd backend && PAGEWISE_DATABASE=postgresql+psycopg:///pagewise_test PAGEWISE_TEST=1 uv run alembic upgrade head && uv run pytest -q --cov=app --cov-fail-under=80
 	cd backend && for feature in auth billing plans; do uv run coverage report --fail-under=90 app/modules/$$feature.py || exit 1; done
 	cmp backend/app/plans.json frontend/lib/plan-catalog.json
 	cd frontend && npm test

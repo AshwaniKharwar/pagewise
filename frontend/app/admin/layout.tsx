@@ -67,7 +67,7 @@ export default function AdminLayout({
         return (
             <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="animate-pulse flex items-center gap-2 text-muted-foreground">
-                    <BrandLogo className="size-8" label="BotWebAI" />
+                    <BrandLogo className="size-8" label="Pagewise" />
                     <span>Checking admin access...</span>
                 </div>
             </div>
@@ -91,7 +91,7 @@ export default function AdminLayout({
                 <div className="flex flex-col h-full">
                     <div className="flex items-center justify-between p-4 h-16">
                         <Link href="/admin" className="flex items-center gap-2 overflow-hidden shrink-0">
-                            <BrandLogo className="size-8" label="BotWebAI" />
+                            <BrandLogo className="size-8" label="Pagewise" />
                             <span className="font-semibold text-lg tracking-tight">Admin</span>
                         </Link>
                         <Button

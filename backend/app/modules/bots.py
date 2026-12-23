@@ -9,6 +9,7 @@ from app.modules import plans, storage
 from app.modules.auth import audit, user
 
 router = APIRouter(prefix="/api/bots")
+LEGACY_DEMO_SLUG = "bot-web-ai"
 
 
 def view(b):
@@ -64,6 +65,13 @@ def slug(value):
     return value.lower()
 
 
+def writable_slug(value):
+    name = slug(value)
+    if name == LEGACY_DEMO_SLUG:
+        raise HTTPException(409, "Bot name already taken")
+    return name
+
+
 async def owned(id, u, admin=False):
     b = await one(
         "select * from bots where id=:i and (user_id=:u or :admin)",
@@ -86,10 +94,13 @@ async def detail(b):
 
 @router.get("/check-name/{name}")
 async def check(name: str, excludeBotId: UUID | None = None):
+    name = slug(name)
+    if name == LEGACY_DEMO_SLUG:
+        return {"available": False}
     return dict(
         available=not await one(
             "select id from bots where bot_name=:n and id is distinct from cast(:e as uuid)",
-            n=slug(name),
+            n=name,
             e=excludeBotId,
         )
     )
@@ -108,7 +119,7 @@ async def keys(u=Depends(user)):
 
 @router.post("", status_code=201)
 async def create(body: dict, u=Depends(user)):
-    name = slug(body.get("botName"))
+    name = writable_slug(body.get("botName"))
     if not body.get("name"):
         raise HTTPException(400, "Name required")
     async with engine.begin() as c:
@@ -146,7 +157,7 @@ async def get(id: UUID, u=Depends(user)):
 @router.put("/{id}")
 async def update(id: UUID, body: dict, u=Depends(user)):
     b = await owned(id, u, True)
-    name = slug(body.get("botName", b["bot_name"]))
+    name = writable_slug(body.get("botName", b["bot_name"]))
     if await one("select id from bots where bot_name=:n and id<>:i", n=name, i=id):
         raise HTTPException(409, "Name taken")
     return view(

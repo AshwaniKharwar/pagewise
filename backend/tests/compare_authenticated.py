@@ -70,7 +70,7 @@ def main():
     ).strip()
     with (
         psycopg.connect("dbname=botweb_legacy host=localhost") as old,
-        psycopg.connect("dbname=botweb_test host=/tmp") as new,
+        psycopg.connect("dbname=pagewise_test host=/tmp") as new,
     ):
         with old.transaction():
             old.execute(

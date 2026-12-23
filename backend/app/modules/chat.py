@@ -46,7 +46,11 @@ def check_origin(b, origin):
 async def find(req, p):
     b = await one(
         "select * from bots where active and "
-        + ("id=:i" if p.get("botId") else "bot_name=:i"),
+        + (
+            "id=:i"
+            if p.get("botId")
+            else "(bot_name=:i or id=(select bot_id from bot_aliases where slug=:i))"
+        ),
         i=p.get("botId") or str(p.get("botName", "")).lower(),
     )
     if not b:

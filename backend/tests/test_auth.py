@@ -116,9 +116,11 @@ async def test_otp_limits(client, monkeypatch, tmp_path):
         ).status_code == 400
     assert (await client.post("/api/auth/sign-in/email", json=p)).status_code == 401
     monkeypatch.setenv("SMTP_HOST", "example.com")
+    monkeypatch.setenv("SMTP_FROM", "Bot Web AI Support <support@example.com>")
 
-    async def deliver(*args, **kwargs):
+    async def deliver(message, **kwargs):
         assert kwargs["start_tls"]
+        assert str(message["From"]) == "Pagewise Support <support@example.com>"
 
     monkeypatch.setattr(auth.aiosmtplib, "send", deliver)
     await auth.mail(address, "Example", "Example")
@@ -162,7 +164,7 @@ async def test_reset_replay_and_audit(client, monkeypatch):
     ).status_code == 400
     login = await client.post("/api/auth/sign-in/email", json=p)
     uid = login.json()["user"]["id"]
-    cookie = client.cookies["botweb_session"]
+    cookie = client.cookies["pagewise_session"]
     await query("delete from counters where key=:k", k="wait:" + p["email"])
     path = "/api/auth/email-otp/"
     assert (await client.post(path + "request-password-reset", json=p)).is_success
@@ -176,3 +178,38 @@ async def test_reset_replay_and_audit(client, monkeypatch):
     assert audit
     for secret in (cookie, p["password"], *sent):
         assert secret not in str([(r["event"], r["target"]) for r in audit])
+
+
+async def test_legacy_session_cookie_is_upgraded_and_revoked(client, owner):
+    token = client.cookies["pagewise_session"]
+    client.cookies.clear()
+    client.cookies.set("botweb_session", token)
+
+    blocked = await client.post("/api/bots", headers={"Origin": "https://example.com"})
+    assert blocked.status_code == 403
+    session = await client.get("/api/auth/get-session")
+    assert session.json()["user"]["id"] == str(owner["id"])
+    assert session.cookies["pagewise_session"] == token
+    assert "HttpOnly" in session.headers["set-cookie"]
+
+    client.cookies.clear()
+    upgraded = await client.get(
+        "/api/auth/get-session", headers={"Cookie": f"pagewise_session={token}"}
+    )
+    assert upgraded.json() == session.json()
+    client.cookies.set("pagewise_session", token)
+    client.cookies.set("botweb_session", token)
+    logout = await client.post("/api/auth/sign-out")
+    assert logout.is_success
+    assert {
+        value.split("=", 1)[0] for value in logout.headers.get_list("set-cookie")
+    } == {
+        "pagewise_session",
+        "botweb_session",
+    }
+    client.cookies.clear()
+    for cookie in ("pagewise_session", "botweb_session"):
+        session = await client.get(
+            "/api/auth/get-session", headers={"Cookie": f"{cookie}={token}"}
+        )
+        assert session.json() is None

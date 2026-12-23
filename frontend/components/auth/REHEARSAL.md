@@ -1,6 +1,6 @@
 # Authentication preview rehearsal
 
-The still adapts the centered handset and bottom crop from Stageshow 1.1.1’s `phone-touch` example (`299140f`). The supplied reference informed the light palette, bold type, floating source pills, and sticker. The scene depicts a BotWebAI website assistant answering how to add the chat widget.
+The still adapts the centered handset and bottom crop from Stageshow 1.1.1’s `phone-touch` example (`299140f`). The supplied reference informed the light palette, bold type, floating source pills, and sticker. The scene depicts a Pagewise website assistant answering how to add the chat widget.
 
 ## Captures and review
 

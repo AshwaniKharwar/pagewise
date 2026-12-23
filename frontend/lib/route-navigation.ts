@@ -1,1 +1,1 @@
-export const routeNavigationStartEvent = "botwebai:route-navigation-start";
+export const routeNavigationStartEvent = "pagewise:route-navigation-start";

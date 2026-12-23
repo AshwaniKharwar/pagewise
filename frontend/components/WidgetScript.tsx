@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Script from "next/script";
+import { SITE_ASSISTANT_SLUG } from "@/lib/site-assistant";
 
 export function WidgetScript() {
   const pathname = usePathname();
@@ -27,7 +28,7 @@ export function WidgetScript() {
       {!isDashboard && (
         <Script
           src="/api/widget/widget.js"
-          data-bot="bot-web-ai"
+          data-bot={SITE_ASSISTANT_SLUG}
           data-api-key={key}
         />
       )}

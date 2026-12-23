@@ -106,9 +106,9 @@ function loadRazorpayScript() {
 
 export function RazorpayCheckout({
     planId,
-    description = "BotWebAI monthly subscription",
+    description = "Pagewise monthly subscription",
     label = "Subscribe",
-    name = "BotWebAI",
+    name = "Pagewise",
     prefill,
     onSuccess,
     onError,

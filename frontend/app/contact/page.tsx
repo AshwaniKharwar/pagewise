@@ -10,7 +10,7 @@ import { SUPPORT_EMAIL } from "@/lib/docs/siteDocumentation";
 export const metadata: Metadata = {
   title: "Contact Us",
   description:
-    "Get in touch with the BotWebAI team for product questions, support, or partnership inquiries.",
+    "Get in touch with the Pagewise team for product questions, support, or partnership inquiries.",
 };
 
 export default function ContactPage() {
@@ -39,7 +39,7 @@ export default function ContactPage() {
                     href={`mailto:${SUPPORT_EMAIL}`}
                     className="mt-3 inline-block text-sm font-medium underline underline-offset-4"
                   >
-                    {SUPPORT_EMAIL}
+                    Email Pagewise support
                   </a>
                 </div>
               </div>

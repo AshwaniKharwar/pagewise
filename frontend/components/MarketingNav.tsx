@@ -105,7 +105,7 @@ export function MarketingNav({
                 scrolled ? "text-lg" : "text-xl"
               )}
             >
-              BotWebAI
+              Pagewise
             </span>
           </Link>
 

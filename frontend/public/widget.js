@@ -6,7 +6,7 @@
 
   const botName = scriptTag.getAttribute("data-bot");
   if (!botName) {
-    console.error("[BotWebAI] Missing data-bot attribute");
+    console.error("[Pagewise] Missing data-bot attribute");
     return;
   }
 
@@ -14,7 +14,7 @@
     scriptTag.getAttribute("data-api-key") ||
     scriptTag.getAttribute("data-key");
   if (!widgetApiKey) {
-    console.warn("[BotWebAI] Missing data-api-key attribute. Visitor widget flows may fail.");
+    console.warn("[Pagewise] Missing data-api-key attribute. Visitor widget flows may fail.");
   }
 
   const backendUrl =
@@ -42,11 +42,7 @@
   const LIVE_ACCEPT_TIMEOUT_MS = 30000;
   const LIVE_TYPING_IDLE_MS = 1800;
 
-  const storageKeys = {
-    visitorToken: `ttw:visitor-token:${botName}`,
-    visitorProfile: `ttw:visitor-profile:${botName}`,
-    sessionId: `ttw:session-id:${botName}`,
-  };
+  let storageKeys;
 
   const STYLES = `
     :host {
@@ -1401,7 +1397,7 @@
                 </div>
                 <div class="ttw-footer">
                   <div class="ttw-powered">
-                    <span>Powered by <a href="https://botwebai.com" target="_blank" rel="noopener noreferrer">BotWebAI</a></span>
+                    <span>Powered by <a href="https://botwebai.com" target="_blank" rel="noopener noreferrer">Pagewise</a></span>
                   </div>
                 </div>
               </div>
@@ -2146,7 +2142,7 @@
       return true;
     } catch (error) {
       query("#ttw-form-error").textContent = "Could not start the chat. Please try again.";
-      console.error("[BotWebAI] Visitor registration failed:", error);
+      console.error("[Pagewise] Visitor registration failed:", error);
       return false;
     } finally {
       isRegistering = false;
@@ -2783,9 +2779,15 @@
       if (!res.ok) throw new Error("Bot not found");
       botConfig = await res.json();
     } catch (error) {
-      console.error("[BotWebAI] Failed to load bot config:", error);
+      console.error("[Pagewise] Failed to load bot config:", error);
       return;
     }
+    const storageSlug = botConfig.storageSlug || botName;
+    storageKeys = {
+      visitorToken: `ttw:visitor-token:${storageSlug}`,
+      visitorProfile: `ttw:visitor-profile:${storageSlug}`,
+      sessionId: `ttw:session-id:${storageSlug}`,
+    };
 
     host = document.createElement("div");
     host.id = "ttw-widget-host";
@@ -2828,7 +2830,7 @@
         : rawWidgetBg;
     root.style.setProperty("--ttw-widget-bg", widgetBg);
 
-    // Free plans show BotWebAI branding; paid plans hide it
+    // Free plans show Pagewise branding; paid plans hide it
     const poweredEl = query(".ttw-powered");
     if (poweredEl) {
       poweredEl.style.display = botConfig.showBranding === false ? "none" : "";
@@ -2903,7 +2905,7 @@
 
       // Clear any older session flag so refresh always shows the teaser again
       try {
-        window.sessionStorage.removeItem("ttw-teaser-closed:" + botName);
+        window.sessionStorage.removeItem("ttw-teaser-closed:" + storageSlug);
       } catch (_err) { }
 
       const delayMs = (typeof botConfig.teaserDelay === "number" ? botConfig.teaserDelay : 5) * 1000;

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MarketingIntro } from "@/components/MarketingIntro";
 import { MarketingNav } from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/MarketingFooter";
@@ -6,7 +7,7 @@ import { SUPPORT_EMAIL } from "@/lib/docs/siteDocumentation";
 
 type LegalSection = {
   title: string;
-  paragraphs?: string[];
+  paragraphs?: ReactNode[];
   bullets?: string[];
   afterBullets?: string[];
 };
@@ -45,9 +46,9 @@ export function LegalPageShell({
               <h2 className="font-display text-2xl tracking-tight sm:text-3xl">
                 {section.title}
               </h2>
-              {section.paragraphs?.map((paragraph) => (
+              {section.paragraphs?.map((paragraph, index) => (
                 <p
-                  key={paragraph.slice(0, 48)}
+                  key={index}
                   className="text-base leading-relaxed text-muted-foreground"
                 >
                   {paragraph}
@@ -78,7 +79,7 @@ export function LegalPageShell({
                 href={`mailto:${SUPPORT_EMAIL}`}
                 className="font-medium text-foreground underline underline-offset-4"
               >
-                {SUPPORT_EMAIL}
+                Pagewise support
               </a>
               .
             </p>

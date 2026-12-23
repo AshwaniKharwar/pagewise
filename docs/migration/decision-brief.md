@@ -1,6 +1,6 @@
 > Historical design. Legacy file references describe the tree at 8db85ac. See the [current setup](../../README.md).
 
-# BotWebAI backend migration to FastAPI
+# Pagewise backend migration to FastAPI
 
 Move all backend work to FastAPI with uv while keeping the Next.js frontend. The goals are easier AI development in Python, independent backend releases, better performance and scalability, and simpler maintenance.
 

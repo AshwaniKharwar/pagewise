@@ -1,4 +1,4 @@
-# BotWebAI frontend
+# Pagewise frontend
 
 Next.js renders the interface and serves the browser widget. FastAPI owns the application API. The browser uses same-origin /api paths for HTTP, streamed responses and WebSockets.
 

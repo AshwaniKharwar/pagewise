@@ -85,7 +85,7 @@ async def test_embed_permissions(client, bot):
         path, json={"allowedOrigin": allowed + ", https://help.example/"}
     )
     assert response.is_success
-    session = client.cookies["botweb_session"]
+    session = client.cookies["pagewise_session"]
     client.cookies.clear()
     headers = {"Origin": allowed, "X-Widget-Api-Key": bot["widgetApiKey"]}
     config = "/api/widget/config/" + bot["botName"]
@@ -103,9 +103,41 @@ async def test_embed_permissions(client, bot):
     history = "/api/chat/" + bot["id"] + "?visitorId=" + visitor["id"]
     headers["X-Visitor-Credential"] = visitor["credential"]
     assert (await client.get(history, headers=headers)).json() == []
-    client.cookies.set("botweb_session", session)
+    client.cookies.set("pagewise_session", session)
     rotated = await client.post(path + "/api-key/regenerate")
     client.cookies.clear()
     assert (await client.get(config, headers=headers)).status_code == 401
     headers["X-Widget-Api-Key"] = rotated.json()["widgetApiKey"]
     assert (await client.get(history, headers=headers)).status_code == 401
+
+
+async def test_legacy_widget_alias_preserves_the_bot_and_key(client, bot):
+    from app.db import query
+
+    alias = "bot-web-ai"
+    path = "/api/widget/config/"
+    await query(
+        "insert into bot_aliases (slug, bot_id) values (:n, :i)", n=alias, i=bot["id"]
+    )
+    try:
+        origin = "https://shop.example"
+        update = await client.put(
+            "/api/bots/" + bot["id"], json={"allowedOrigin": origin}
+        )
+        assert update.is_success
+        client.cookies.clear()
+        headers = {"Origin": origin, "X-Widget-Api-Key": bot["widgetApiKey"]}
+        old = await client.get(path + alias, headers=headers)
+        new = await client.get(path + bot["botName"], headers=headers)
+        assert old.is_success and new.is_success
+        assert old.json() == new.json()
+        assert old.json()["id"] == bot["id"]
+        assert old.json()["storageSlug"] == alias
+        assert (
+            await client.get(path + alias, headers={"Origin": origin})
+        ).status_code == 401
+        assert not (await client.get("/api/bots/check-name/" + alias)).json()[
+            "available"
+        ]
+    finally:
+        await query("delete from bot_aliases where slug=:n", n=alias)

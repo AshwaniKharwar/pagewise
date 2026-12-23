@@ -227,7 +227,7 @@ async def contact(body: Contact, request: Request):
     )
     await auth.mail(
         "contact@botwebai.com",
-        "BotWebAI contact",
+        "Pagewise contact",
         f"{body.name} <{body.email}>\n{body.subject}\n{body.message}",
     )
     return dict(success=True, message="Message sent successfully.")

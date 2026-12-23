@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "About Us",
   description:
-    "Learn about BotWebAI — AI customer support grounded in your own content, with production-grade RAG and a one-line embed.",
+    "Learn about Pagewise — AI customer support grounded in your own content, with production-grade RAG and a one-line embed.",
 };
 
 const values = [
@@ -35,7 +35,7 @@ export default function AboutPage() {
       <MarketingIntro
         label="About us"
         title={<>AI support that <span className="text-brand">knows your business</span></>}
-        description="BotWebAI helps teams deliver accurate, 24/7 customer support from their own docs, FAQs, and website — without building AI infrastructure from scratch."
+        description="Pagewise helps teams deliver accurate, 24/7 customer support from their own docs, FAQs, and website — without building AI infrastructure from scratch."
       />
 
       <section className="py-20 lg:py-28">
@@ -49,7 +49,7 @@ export default function AboutPage() {
             </h2>
             <div className="space-y-4 text-base leading-relaxed text-muted-foreground">
               <p>
-                BotWebAI is an AI customer support platform that lets businesses build intelligent
+                Pagewise is an AI customer support platform that lets businesses build intelligent
                 assistants grounded in their own content. Visitors get accurate answers from your
                 knowledge base — not generic guesses.
               </p>
@@ -85,7 +85,7 @@ export default function AboutPage() {
         <div className="mx-auto max-w-[1320px] px-6 text-center lg:px-12">
           <h2 className="font-display text-4xl tracking-tight sm:text-5xl">Want to talk with us?</h2>
           <p className="mx-auto mt-4 max-w-xl text-background/70">
-            Questions about BotWebAI, plans, or getting started — we&apos;re happy to help.
+            Questions about Pagewise, plans, or getting started — we&apos;re happy to help.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Button

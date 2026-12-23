@@ -23,7 +23,7 @@ async def lifespan(app):
             task.cancel()
 
 
-app = FastAPI(title="BotWebAI", lifespan=lifespan)
+app = FastAPI(title="Pagewise", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_headers=["*"], allow_methods=["*"]
 )
@@ -61,7 +61,10 @@ async def csrf(request, call_next):
     path = request.url.path
     if (
         request.method not in ("GET", "HEAD", "OPTIONS")
-        and (path.startswith("/api/auth/") or "botweb_session" in request.cookies)
+        and (
+            path.startswith("/api/auth/")
+            or any(name in request.cookies for name in auth.SESSION_COOKIES)
+        )
         and request.headers.get("origin") != auth.origin
     ):
         return JSONResponse({"error": "Invalid origin"}, 403)

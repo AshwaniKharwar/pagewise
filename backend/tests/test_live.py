@@ -38,7 +38,8 @@ async def test_live(client, bot, monkeypatch):
                     f"ws://127.0.0.1:{port}/api/live/ws",
                     origin="http://localhost:3000",
                     additional_headers={
-                        "Cookie": "botweb_session=" + client.cookies["botweb_session"]
+                        "Cookie": "pagewise_session="
+                        + client.cookies["pagewise_session"]
                     }
                     if port == 18121
                     else {},

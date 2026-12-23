@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { MarketingIntro } from "@/components/MarketingIntro";
 import { MarketingNav } from "@/components/MarketingNav";
 import { MarketingFooter } from "@/components/MarketingFooter";
+import { SITE_ASSISTANT_SLUG, WIDGET_EMBED_EXAMPLE } from "@/lib/site-assistant";
 import {
   ArrowRight,
   CircleCheck,
@@ -45,12 +46,6 @@ const setupSteps = [
     copy: "Knowledge updates propagate automatically. No retraining required.",
   },
 ];
-
-const widgetEmbedSnippet = `<script
-  src="https://botwebai.com/api/widget/widget.js"
-  data-bot="bot-name"
-  data-api-key="ttw_0b5e3a4619d048b7495af65573"
-></script>`;
 
 const aiTiers = [
   {
@@ -145,7 +140,7 @@ export default function HowItWorksPage() {
       <MarketingIntro
         label="How it works"
         title={<>From zero to <span className="text-brand">AI support</span></>}
-        description="BotWebAI combines production-grade RAG, smart AI routing, and a one-line embed so your visitors get accurate answers grounded in your content."
+        description="Pagewise combines production-grade RAG, smart AI routing, and a one-line embed so your visitors get accurate answers grounded in your content."
       >
         <ul className="mt-6 flex flex-wrap gap-2.5 text-sm font-medium">
           {["10-minute setup", "Source attribution", "Smart escalation"].map((label) => (
@@ -199,11 +194,11 @@ export default function HowItWorksPage() {
                 <span className="font-mono text-xs text-muted-foreground">layout.html</span>
                 <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-wider text-brand uppercase">
                   <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                  Ready
+                  Example
                 </span>
               </div>
               <pre className="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-foreground">
-{widgetEmbedSnippet}
+{WIDGET_EMBED_EXAMPLE}
               </pre>
               <div className="border-t border-border px-5 py-4">
                 <p className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
@@ -406,7 +401,7 @@ export default function HowItWorksPage() {
               size="lg"
               className="h-12 rounded-full border-foreground/20 px-8"
             >
-              <Link href="/bot/bot-web-ai">Try live demo</Link>
+              <Link href={`/bot/${SITE_ASSISTANT_SLUG}`}>Try live demo</Link>
             </Button>
           </div>
           <p className="mt-6 font-mono text-xs tracking-wider text-muted-foreground uppercase">

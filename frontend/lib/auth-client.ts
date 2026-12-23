@@ -9,8 +9,9 @@ type User = {
   emailVerified: boolean;
 };
 type Session = { user: User; session: { id: string; userId: string } };
+const sessionEvent = "pagewise:session";
 const notify = (_event?: string) =>
-  window.dispatchEvent(new Event("botweb-session"));
+  window.dispatchEvent(new Event(sessionEvent));
 async function getSession() {
   const res = await fetch("/api/auth/get-session", { cache: "no-store" });
   return { data: res.ok ? ((await res.json()) as Session | null) : null };
@@ -31,10 +32,10 @@ export function useSession() {
           if (active) set({ data: null, isPending: false });
         });
     refresh();
-    window.addEventListener("botweb-session", refresh);
+    window.addEventListener(sessionEvent, refresh);
     return () => {
       active = false;
-      window.removeEventListener("botweb-session", refresh);
+      window.removeEventListener(sessionEvent, refresh);
     };
   }, []);
   return state;

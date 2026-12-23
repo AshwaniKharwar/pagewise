@@ -11,7 +11,7 @@ import time
 os.environ.update(
     PYTHON_DOTENV_DISABLED="1",
     AUTH_SECRET=secrets.token_hex(32),
-    BOTWEB_DATABASE="postgresql+psycopg:///botweb_test",
+    PAGEWISE_DATABASE="postgresql+psycopg:///pagewise_test",
 )
 import httpx
 import psutil

@@ -125,7 +125,7 @@ async def history(u=Depends(auth.user)):
 
 async def notify(c, uid, key, text):
     await query(
-        "insert into mail_queue select :k,email,'BotWebAI subscription',:t from users where id=:i on conflict do nothing",
+        "insert into mail_queue select :k,email,'Pagewise subscription',:t from users where id=:i on conflict do nothing",
         c,
         k=key,
         t=text,
