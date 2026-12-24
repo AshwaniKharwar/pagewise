@@ -2,6 +2,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import logging
 import os
 import re
 import secrets
@@ -21,6 +22,7 @@ from starlette.requests import HTTPConnection
 from app.db import engine, one, query, required
 
 router = APIRouter(prefix="/api/auth")
+logger = logging.getLogger(__name__)
 passwords = PasswordHash.recommended()
 key = os.getenv("AUTH_SECRET", "").encode()
 origin = os.getenv("APP_URL", "http://localhost:3000")
@@ -87,16 +89,26 @@ async def mail(to, subject, body):
                 f.write(str(msg))
             return
         raise HTTPException(503, "Configure SMTP")
+    username = os.getenv("SMTP_USER")
+    password = os.getenv("SMTP_PASSWORD")
+    delivery_error = "Email delivery is unavailable. Please try again later."
+    if bool(username) != bool(password):
+        logger.error("SMTP_USER and SMTP_PASSWORD must be configured together")
+        raise HTTPException(503, delivery_error)
     port = int(os.getenv("SMTP_PORT", "587"))
-    await aiosmtplib.send(
-        msg,
-        hostname=os.environ["SMTP_HOST"],
-        port=port,
-        username=os.getenv("SMTP_USER"),
-        password=os.getenv("SMTP_PASSWORD"),
-        use_tls=port == 465,
-        start_tls=port != 465,
-    )
+    try:
+        await aiosmtplib.send(
+            msg,
+            hostname=os.environ["SMTP_HOST"],
+            port=port,
+            username=username or None,
+            password=password or None,
+            use_tls=port == 465,
+            start_tls=port != 465,
+        )
+    except aiosmtplib.SMTPException as exc:
+        logger.warning("SMTP delivery failed (%s)", type(exc).__name__)
+        raise HTTPException(503, delivery_error) from exc
 
 
 class Credentials(BaseModel):

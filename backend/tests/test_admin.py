@@ -38,15 +38,46 @@ async def test_contact(client, monkeypatch):
 
     monkeypatch.setattr(auth, "mail", fake)
     assert (await client.post("/api/contact", json={})).status_code == 400
+    body = dict(
+        name="A",
+        email="name@example.com",
+        subject="Pricing question",
+        message="Example",
+    )
     assert (
         await client.post(
-            "/api/contact",
-            json=dict(
-                name="A", email="name@example.com", subject="Test", message="Example"
-            ),
+            "/api/contact", json={**body, "subject": "First line\r\nSecond line"}
         )
-    ).is_success
-    assert len(sent) == 1
+    ).status_code == 400
+    assert (await client.post("/api/contact", json=body)).is_success
+    assert [message[:2] for message in sent] == [
+        ("ashwanikumarkharwar83+pagewise@gmail.com", "Pricing question")
+    ]
+
+
+async def test_contact_smtp_unavailable(client, monkeypatch):
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+    monkeypatch.setenv("SMTP_USER", "sender@example.com")
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+    attempts = []
+
+    async def disconnect(message, **options):
+        attempts.append(options["password"])
+        raise auth.aiosmtplib.SMTPServerDisconnected("Connection lost")
+
+    monkeypatch.setattr(auth.aiosmtplib, "send", disconnect)
+    body = dict(name="A", email="name@example.com", subject="Test", message="Example")
+    response = await client.post("/api/contact", json=body)
+    assert response.status_code == 503
+    assert attempts == []
+
+    monkeypatch.setenv("SMTP_PASSWORD", "test-password")
+    response = await client.post("/api/contact", json=body)
+    assert response.status_code == 503
+    assert response.json() == {
+        "error": "Email delivery is unavailable. Please try again later."
+    }
+    assert attempts == ["test-password"]
 
 
 async def test_admin_journeys(client, owner, bot):

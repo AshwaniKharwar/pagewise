@@ -216,7 +216,7 @@ async def messages(id: UUID, vid: str, a=Depends(admin)):
 class Contact(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    subject: str = Field(min_length=1, max_length=200)
+    subject: str = Field(min_length=1, max_length=200, pattern=r"^[^\r\n]+$")
     message: str = Field(min_length=1, max_length=5000)
 
 
@@ -226,8 +226,8 @@ async def contact(body: Contact, request: Request):
         "contact:" + (request.client.host if request.client else "local"), 5
     )
     await auth.mail(
-        "contact@botwebai.com",
-        "Pagewise contact",
+        "ashwanikumarkharwar83+pagewise@gmail.com",
+        body.subject,
         f"{body.name} <{body.email}>\n{body.subject}\n{body.message}",
     )
     return dict(success=True, message="Message sent successfully.")
