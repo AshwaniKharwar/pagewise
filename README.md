@@ -1,10 +1,17 @@
-# Pagewise local development
+# Pagewise
 
-Next.js serves the UI. FastAPI handles the local API, including sessions, bot management, chat, billing and admin operations. A separate Python worker processes knowledge imports. PostgreSQL stores application data, vectors, jobs, rate limits and live events.
+Pagewise lets you turn your website and support documents into an AI assistant for your customers. Import pages and documents such as FAQs, product guides, and policies, then share a chat link or embed a chat widget on your site. When a visitor asks a question, Pagewise searches the assistant's indexed content and uses the relevant passages to generate a reply. If it can't find the information, it can show the contact options you've configured.
 
-## First run
+## Using Pagewise
 
-Use uv with Python 3.13, Node.js with npm, Chrome and a running native PostgreSQL installation with pgvector available. The local database role must be able to create the vector extension, or a database administrator can enable it first. No Docker is needed.
+1. Sign up and select **Create Assistant** in the dashboard. Give it a name, choose a default language, and set instructions for its tone and scope.
+2. Add knowledge by entering a website URL and choosing which discovered pages to import, or by uploading PDF, TXT, Markdown, CSV, or DOCX files. Wait for indexing, then try a question your sources can answer.
+3. Share the standalone chat page at `/bot/<assistant-slug>` or copy **Embed Code** from the dashboard and paste it into your website's HTML. For an external embed, add the website's exact origin, such as `https://example.com`, to the assistant's allowed origins.
+4. Review visitor messages and replies in **Conversations**. Edit the assistant to update its knowledge, welcome message, suggested questions, or widget appearance. On Pro, you can enable **Human live chat** so visitors can request a person and you can respond from the dashboard.
+
+## Run locally
+
+Install uv with Python 3.13, Node.js 22 with npm, and Chrome. Start a local PostgreSQL server with pgvector available. The local database role must be able to create the vector extension, or a database administrator can enable it first.
 
 Run the two createdb commands only for databases that do not yet exist. Reserve both names for disposable local data. Keep the original database separate.
 
@@ -13,18 +20,25 @@ createdb pagewise_dev
 createdb pagewise_test
 make setup
 make migrate
+```
+
+Add `GEMINI_API_KEY` to `backend/.env` for the default embeddings and AI answers. Then start the app from the repository root.
+
+```sh
 make dev
 ```
 
-In a second terminal run `make worker`. Open [localhost:3000](http://localhost:3000). You can also run `uv run uvicorn app.main:app --reload` in backend and `npm run dev` in frontend. FastAPI loads backend/.env on startup. Restart it after editing the file. Keep GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, one assignment per line without trailing commas. Next.js forwards all /api requests to FastAPI on port 8000 by default for HTTP, streaming and WebSocket traffic. Run migrations separately from server startup.
+Run `make worker` in a second terminal to process knowledge imports. Open [Pagewise at localhost:3000](http://localhost:3000), sign up with a test email address, and look in `backend/.storage/mail` for the verification code.
 
-The shared [plan catalog](backend/app/plans.json) is the source of truth for FastAPI. After changing it, run `cp backend/app/plans.json frontend/lib/plan-catalog.json` to refresh the public pricing snapshot. The test suite checks parity. All plans currently use the existing 50-page import ceiling. Change maxImportPages per plan if different limits are agreed. For external embeds, set the bot’s allowed origins as a comma-separated list of exact origins. Leaving this field blank limits the bot to first-party access.
+Next.js serves the UI and forwards `/api` traffic, including streams and WebSockets, to FastAPI on port 8000. FastAPI handles accounts, assistants, conversations, and billing. A separate Python worker processes knowledge imports. PostgreSQL stores application data, embeddings, jobs, rate limits, and live events.
 
 ## Local configuration
 
-Setup generates an ignored `backend/.env` with a random signing secret if the file is missing. Sign up with a test address and read its code in `backend/.storage/mail`. Keep the mail directory private. Uploaded files default to `backend/.storage/files`.
+Setup generates an ignored `backend/.env` with a random signing secret if the file is missing. Keep the local mail directory private. Uploaded files default to `backend/.storage/files`.
 
-See [backend settings](backend/.env.example) for admin bootstrap, Google login, SMTP, Gemini, optional OpenAI, Cloudflare R2 and Razorpay test keys. Set GEMINI_API_KEY for Gemini generation and embeddings. Restart the API and worker after changing settings. The optional site demo requires NEXT_PUBLIC_WIDGET_KEY for the configured site bot. Use NEXT_PUBLIC_R2_PUBLIC_URL for public R2 logos. Keep all private credentials out of the frontend.
+Restart the API and worker after editing `backend/.env`. The backend example covers admin bootstrap, Google sign-in, SMTP, optional OpenAI embeddings, Cloudflare R2, and Razorpay test credentials. The frontend example covers the optional site demo widget key and public R2 logo URL. Keep private credentials in the backend. [Backend settings](backend/.env.example) · [Frontend settings](frontend/.env.example)
+
+After editing the backend plan catalog, run `cp backend/app/plans.json frontend/lib/plan-catalog.json` to update the public pricing snapshot. The test suite checks that the two files match. All plans currently allow up to 50 pages per website import. [Plan catalog](backend/app/plans.json)
 
 ## Migrate an existing FastAPI installation
 
@@ -43,4 +57,4 @@ uv run python -m tests.benchmark
 uv run locust -f tests/locustfile.py --headless -u 10 -r 5 -t 12s --only-summary
 ```
 
-See the [migration guide](docs/migration/README.md) and [verification results](docs/migration/14-acceptance-checklist.md). FastAPI is the only API implementation. The former Next.js handlers are available in Git history at 8db85ac. Use a separate checkout of baseline 4b37c19 with its own dependencies and isolated data for legacy comparisons. Set LEGACY_FRONTEND_DIR to its botwebai directory for the authenticated comparison script. Deployment remains deferred. The existing deployment workflow still references the former folder layout and requires review before publication.
+The former Next.js API handlers are available in Git history at `8db85ac`. For legacy comparisons, use a separate checkout of baseline `4b37c19` with its own dependencies and isolated data. Set `LEGACY_FRONTEND_DIR` to its `botwebai` directory for the authenticated comparison script. [Migration guide](docs/migration/README.md) · [Verification results](docs/migration/14-acceptance-checklist.md)

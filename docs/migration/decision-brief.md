@@ -15,7 +15,7 @@ Move all backend work to FastAPI with uv while keeping the Next.js frontend. The
 
 The [API directory](../../frontend/app/api) contains 53 route files. [Better Auth](../../frontend/lib/auth.ts) handles sign-in, and the [page redirects](proxy.ts) depend on its cookies. The [database schema](../../frontend/prisma/schema.prisma) links users to bots, subscriptions and payments. The [deployment guide](../../frontend/README.md) describes Cloud Run and Supabase PostgreSQL.
 
-The [widget](../../frontend/public/widget.js) calls both HTTP endpoints and /api/live/ws. Tests must cover both protocols. The [deployment workflow](../../.github/workflows/deploy-cloud-run.yml) currently targets one service.
+The [widget](../../frontend/public/widget.js) calls both HTTP endpoints and /api/live/ws. Tests must cover both protocols. The former Cloud Run deployment workflow targeted one service.
 
 ## Agreed backend design
 
