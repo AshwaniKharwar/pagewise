@@ -155,6 +155,108 @@ async def test_fallback(client, owner, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize("status", ["ACTIVE", "CANCELLED"])
+async def test_checkout_replaces_starter_without_losing_paid_access(
+    client, owner, monkeypatch, status
+):
+    from app.db import engine
+
+    uid = owner["id"]
+    sid = "sub_" + secrets.token_hex()
+    pro_id = "sub_" + secrets.token_hex()
+    starter = await one(
+        """insert into subscriptions(owner,plan,provider_id,status,scheduled,starts,ends)
+        values(:u,'STARTER',:s,:status,:scheduled,now()-interval '1 day',now()+interval '29 days')
+        returning id,ends""",
+        u=uid,
+        s=sid,
+        status=status,
+        scheduled="PRO" if status == "CANCELLED" else None,
+    )
+    for name, value in {
+        "KEY_ID": "rzp_test_mock",
+        "KEY_SECRET": "secret",
+        "PLAN_STARTER": "plan_starter",
+        "PLAN_PRO": "plan_pro",
+    }.items():
+        monkeypatch.setenv("RAZORPAY_" + name, value)
+
+    provider_status = "active"
+    cancellation_allowed = False
+    pro_creations = 0
+
+    async def fake(path, data=None):
+        nonlocal provider_status, pro_creations
+        if path == "plans/plan_pro":
+            return dict(
+                id="plan_pro",
+                period="monthly",
+                interval=1,
+                item=dict(amount=199900, currency="INR"),
+            )
+        if path == f"subscriptions/{sid}":
+            return dict(id=sid, plan_id="plan_starter", status=provider_status)
+        if path == f"subscriptions/{sid}/cancel":
+            assert data == {"cancel_at_cycle_end": False}
+            if cancellation_allowed:
+                provider_status = "cancelled"
+                if status == "ACTIVE":
+                    return dict(id=sid, status=provider_status)
+            # A failed response can leave the provider operation applied.
+            raise HTTPException(502)
+        assert path == "subscriptions"
+        assert provider_status == "cancelled"
+        assert data["plan_id"] == "plan_pro"
+        pro_creations += 1
+        return dict(id=pro_id)
+
+    monkeypatch.setattr(billing, "provider", fake)
+    path = "/api/create-order"
+    assert (await client.get("/api/billing")).json()["checkout"]["replaceStarter"]
+    assert (await client.post(path, json={"planId": "PRO"})).status_code == 409
+    upgrade = {"planId": "PRO", "replaceStarter": True}
+    assert (await client.post(path, json=upgrade)).status_code == 409
+    assert (await billing.latest(uid))["status"] == status
+    assert pro_creations == 0
+
+    cancellation_allowed = True
+    for _ in range(2):
+        response = await client.post(path, json=upgrade)
+        assert response.status_code == 200
+        assert response.json()["subscription_id"] == pro_id
+    assert pro_creations == 1
+    before_payment = (await client.get("/api/billing")).json()
+    assert before_payment["effectivePlan"]["id"] == "STARTER"
+    assert before_payment["subscription"]["status"] == "CANCELLED"
+    assert before_payment["checkout"]["pendingPlanId"] == "PRO"
+    assert (await client.post(path, json={"planId": "STARTER"})).status_code == 409
+    assert await one(
+        "select status,ends from subscriptions where id=:i", i=starter["id"]
+    ) == {"status": "RETIRED", "ends": starter["ends"]}
+
+    now = int(time.time())
+    async with engine.begin() as c:
+        await billing.apply(
+            c,
+            dict(
+                id=pro_id,
+                plan_id="plan_pro",
+                current_start=now,
+                current_end=now + 2592000,
+            ),
+            dict(
+                id="pay_" + secrets.token_hex(),
+                currency="INR",
+                amount=199900,
+                status="captured",
+            ),
+        )
+    after_payment = (await client.get("/api/billing")).json()
+    assert after_payment["effectivePlan"]["id"] == "PRO"
+    assert after_payment["subscription"]["status"] == "ACTIVE"
+    assert after_payment["checkout"]["planIds"] == []
+
+
 async def test_webhook_states(client, owner, monkeypatch):
     sid = secrets.token_hex()
     monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "example")

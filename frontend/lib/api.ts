@@ -377,7 +377,12 @@ export const api = {
     getBillingHistory: () => fetchApi("/api/billing/history"),
     cancelSubscription: () =>
         fetchApi("/api/billing/cancel", { method: "POST" }),
-    createOrder: (data: { planId: string; currency?: string }) =>
+    changeSubscription: (planId: string) =>
+        fetchApi("/api/billing/change", {
+            method: "POST",
+            body: JSON.stringify({ planId }),
+        }),
+    createOrder: (data: { planId: string; currency?: string; replaceStarter?: boolean }) =>
         fetchApi("/api/create-order", {
             method: "POST",
             body: JSON.stringify(data),

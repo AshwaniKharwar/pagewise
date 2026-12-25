@@ -33,21 +33,38 @@ async def provider(path, data=None, method="POST"):
     async with httpx.AsyncClient(
         auth=(kid, os.environ["RAZORPAY_KEY_SECRET"]), timeout=12
     ) as client:
-        r = await client.request(
-            method if data is not None else "GET",
-            "https://api.razorpay.com/v1/" + path,
-            json=data,
-        )
+        try:
+            r = await client.request(
+                method if data is not None else "GET",
+                "https://api.razorpay.com/v1/" + path,
+                json=data,
+            )
+        except httpx.RequestError:
+            raise HTTPException(502, "Unable to reach Razorpay") from None
         if r.is_error:
             raise HTTPException(502, "Provider request failed")
         return r.json()
 
 
-async def latest(uid, c=None):
+async def latest(uid, c=None, *, lock=False):
     return await one(
-        "select * from subscriptions where owner=:i and status<>'ENDED' order by created desc limit 1",
+        "select * from subscriptions where owner=:i and status not in ('ENDED','RETIRED')"
+        " order by created desc limit 1" + (" for update" if lock else ""),
         c,
         i=uid,
+    )
+
+
+def can_replace_starter(s):
+    return bool(
+        s
+        and s["plan"] == "STARTER"
+        and s["provider_id"]
+        and s["ends"]
+        and (
+            s["status"] == "CANCELLED"
+            or (s["status"] == "ACTIVE" and not s["scheduled"])
+        )
     )
 
 
@@ -55,14 +72,15 @@ def serialize(s):
     if not s or not s["ends"]:
         return None
     remaining = s["ends"] > datetime.now(timezone.utc)
+    status = "CANCELLED" if s["status"] == "RETIRED" else s["status"]
     return dict(
         id=s["id"],
         planId=s["plan"],
         planName=s["plan"].title(),
-        status=s["status"] if remaining else "EXPIRED",
+        status=status if remaining else "EXPIRED",
         currentPeriodStart=s["starts"],
         currentPeriodEnd=s["ends"],
-        cancelAtPeriodEnd=remaining and s["status"] == "CANCELLED",
+        cancelAtPeriodEnd=remaining and status == "CANCELLED",
         accessUntil=s["ends"] if remaining else None,
         amountRupees=plans.plans[s["plan"]][2],
     )
@@ -70,7 +88,27 @@ def serialize(s):
 
 async def summary(uid) -> dict:
     plan, start, reset = await plans.entitlement(uid)
-    s = await latest(uid)
+    mandate = await latest(uid)
+    replace_starter = can_replace_starter(mandate)
+    pending_plan = (
+        mandate["plan"]
+        if mandate and mandate["status"] == "PENDING" and mandate["provider_id"]
+        else None
+    )
+    checkout_plans = []
+    if not mandate:
+        checkout_plans = ["STARTER", "PRO"]
+    elif replace_starter:
+        checkout_plans = ["PRO"]
+    elif pending_plan:
+        checkout_plans = [pending_plan]
+
+    s = mandate
+    if not s or not s["ends"]:
+        s = await one(
+            "select * from subscriptions where owner=:i and status='RETIRED' and ends>now() order by ends desc limit 1",
+            i=uid,
+        )
     usage = await required(
         """select (select count(*) from bots where user_id=:i) as bots,
     (select count(*) from credits where owner=:i and result is not null and created_at>=:t) as conversations,
@@ -83,6 +121,11 @@ async def summary(uid) -> dict:
         plans=[plans.catalog(k) for k in plans.plans],
         effectivePlan=plans.catalog(plan),
         subscription=serialize(s),
+        checkout=dict(
+            planIds=checkout_plans,
+            replaceStarter=replace_starter,
+            pendingPlanId=pending_plan,
+        ),
         usage=dict(
             **usage,
             windowDays=30,
@@ -135,14 +178,23 @@ async def notify(c, uid, key, text):
 
 @router.post("/billing/cancel")
 async def cancel(u=Depends(auth.user)):
-    s = await latest(u["id"])
-    if not s or s["status"] not in ("ACTIVE", "CANCELLED"):
-        raise HTTPException(400, "No active subscription")
-    if s["status"] == "ACTIVE":
-        await provider(
-            "subscriptions/" + s["provider_id"] + "/cancel", {"cancel_at_cycle_end": 1}
-        )
-        async with engine.begin() as c:
+    return await cancel_subscription(u["id"])
+
+
+async def cancel_subscription(uid, expected_id=None):
+    async with engine.begin() as c:
+        s = await latest(uid, c, lock=True)
+        if (
+            not s
+            or (expected_id is not None and s["id"] != expected_id)
+            or s["status"] not in ("ACTIVE", "CANCELLED")
+        ):
+            raise HTTPException(400, "No active subscription")
+        if s["status"] == "ACTIVE":
+            await provider(
+                "subscriptions/" + s["provider_id"] + "/cancel",
+                {"cancel_at_cycle_end": 1},
+            )
             s = await required(
                 "update subscriptions set status='CANCELLED' where id=:i returning *",
                 c,
@@ -150,7 +202,7 @@ async def cancel(u=Depends(auth.user)):
             )
             await notify(
                 c,
-                u["id"],
+                uid,
                 "cancel:" + str(s["id"]),
                 "Access continues until the current period ends.",
             )
@@ -169,6 +221,51 @@ async def preferred(bot: str, u=Depends(auth.user)):
     return {"success": True}
 
 
+async def retire_starter(c, s, pro_plan):
+    if not os.getenv("RAZORPAY_KEY_SECRET"):
+        raise HTTPException(503, "Razorpay test credentials required")
+    target = await provider("plans/" + pro_plan)
+    item = target.get("item") or {}
+    if (
+        target.get("id") != pro_plan
+        or target.get("period") != "monthly"
+        or target.get("interval") != 1
+        or item.get("amount") != plans.plans["PRO"][2] * 100
+        or item.get("currency") != "INR"
+    ):
+        raise HTTPException(
+            503, "The configured Razorpay Pro plan does not match billing"
+        )
+
+    provider_id = s["provider_id"]
+    path = "subscriptions/" + provider_id
+    closed = ("cancelled", "completed", "expired")
+    current = await provider(path)
+    if (
+        current.get("id") != provider_id
+        or not os.getenv("RAZORPAY_PLAN_STARTER")
+        or current.get("plan_id") != os.getenv("RAZORPAY_PLAN_STARTER")
+        or current.get("has_scheduled_changes")
+    ):
+        raise HTTPException(409, "The Starter mandate needs review before upgrading")
+    if current.get("status") not in closed:
+        try:
+            current = await provider(path + "/cancel", {"cancel_at_cycle_end": False})
+        except HTTPException:
+            current = await provider(path)
+    if current.get("id") != provider_id or current.get("status") not in closed:
+        raise HTTPException(
+            409, "Razorpay has not closed the Starter mandate. Try upgrading again."
+        )
+
+    # The old mandate is closed. Its already paid period remains available during checkout.
+    await query(
+        "update subscriptions set status='RETIRED',scheduled=null where id=:i",
+        c,
+        i=s["id"],
+    )
+
+
 @router.post("/create-order")
 async def order(body: dict, u=Depends(auth.user)):
     k = body.get("planId")
@@ -180,7 +277,7 @@ async def order(body: dict, u=Depends(auth.user)):
     uid = u["id"]
     async with engine.begin() as c:
         await one("select id from users where id=:i for update", c, i=uid)
-        s = await latest(uid, c)
+        s = await latest(uid, c, lock=True)
         if s and s["status"] == "PENDING" and s["provider_id"] and s["plan"] == k:
             return dict(
                 subscription_id=s["provider_id"],
@@ -190,7 +287,14 @@ async def order(body: dict, u=Depends(auth.user)):
                 planName=k.title(),
                 keyId=os.getenv("RAZORPAY_KEY_ID"),
             )
-        if s:
+        if (
+            s
+            and k == "PRO"
+            and body.get("replaceStarter") is True
+            and can_replace_starter(s)
+        ):
+            await retire_starter(c, s, pid)
+        elif s:
             raise HTTPException(
                 409, "An existing mandate must be updated from billing."
             )
@@ -210,16 +314,19 @@ async def order(body: dict, u=Depends(auth.user)):
                 notes={"reference": str(s["id"])},
             ),
         )
+        provider_id = created.get("id")
+        if not isinstance(provider_id, str) or not provider_id:
+            raise HTTPException(502, "Razorpay did not return a subscription ID")
     except Exception:
         await query("update subscriptions set status='REVIEW' where id=:i", i=s["id"])
         raise
     await query(
         "update subscriptions set provider_id=:p where id=:i",
-        p=created["id"],
+        p=provider_id,
         i=s["id"],
     )
     return dict(
-        subscription_id=created["id"],
+        subscription_id=provider_id,
         amount=plans.plans[k][2] * 100,
         currency="INR",
         planId=k,
@@ -262,7 +369,7 @@ async def change(body: dict, u=Depends(auth.user)):
             current = await provider(path)
             if current.get("plan_id") != os.getenv("RAZORPAY_PLAN_STARTER"):
                 raise HTTPException(409, "Review provider status") from None
-    await cancel(u)
+    await cancel_subscription(u["id"], expected_id=s["id"])
     return {
         "message": "Current access continues until renewal. Authorize the new plan then."
     }
@@ -331,7 +438,7 @@ async def apply(c, sub, payment):
             raise HTTPException(409, "Payment already recorded for a different charge")
     if added and s["status"] != "ENDED":
         updated = await one(
-            """update subscriptions set plan=:plan,scheduled=case when :adjust then null else scheduled end,status=case when status='CANCELLED' then status else 'ACTIVE' end,
+            """update subscriptions set plan=:plan,scheduled=case when :adjust then null else scheduled end,status=case when status in ('CANCELLED','RETIRED') then status else 'ACTIVE' end,
         starts=to_timestamp(:a),ends=to_timestamp(:b) where id=:i and (ends is null or ends<to_timestamp(:b) or (:adjust and ends=to_timestamp(:b))) returning *""",
             c,
             plan=s["plan"],
@@ -414,7 +521,7 @@ async def hook(request: Request):
             "subscription.pending",
         ):
             await query(
-                """update subscriptions set status=:s where provider_id=:i and status not in ('ENDED','CANCELLED') and (ends is null or ends<=to_timestamp(:t))""",
+                """update subscriptions set status=:s where provider_id=:i and status not in ('ENDED','CANCELLED','RETIRED') and (ends is null or ends<=to_timestamp(:t))""",
                 c,
                 s="FAILED" if event.endswith(("halted", "pending")) else "CANCELLED",
                 i=sub["id"],
@@ -425,7 +532,7 @@ async def hook(request: Request):
 
 async def maintain():
     rows = await query(
-        """update subscriptions set status='ENDED' where status='CANCELLED' and ends<=now() returning owner"""
+        """update subscriptions set status='ENDED' where status in ('CANCELLED','RETIRED') and ends<=now() returning owner"""
     )
     rows += await query(
         "select distinct owner from grants where expires<=now() union select owner from subscriptions where status='FAILED' and ends+interval '3 days'<=now()"

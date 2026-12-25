@@ -16,11 +16,13 @@ import {
 } from "@/components/ui/card";
 import {
     Dialog,
+    DialogClose,
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import {
@@ -40,6 +42,12 @@ type SubscriptionInfo = {
     currentPeriodStart: string;
     currentPeriodEnd: string;
     amountRupees: number;
+};
+
+type CheckoutInfo = {
+    planIds: PaidPlanId[];
+    replaceStarter: boolean;
+    pendingPlanId: PaidPlanId | null;
 };
 
 type UsageInfo = {
@@ -71,12 +79,14 @@ export default function BillingPage() {
     const { data: session } = useSession();
     const [plans, setPlans] = useState<Plan[]>([]);
     const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
+    const [checkout, setCheckout] = useState<CheckoutInfo | null>(null);
     const [effectivePlan, setEffectivePlan] = useState<EffectivePlanInfo | null>(
         null
     );
     const [usage, setUsage] = useState<UsageInfo | null>(null);
     const [loading, setLoading] = useState(true);
     const [cancelling, setCancelling] = useState(false);
+    const [changing, setChanging] = useState(false);
     const [showCancelDialog, setShowCancelDialog] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -88,6 +98,7 @@ export default function BillingPage() {
             const data = await api.getBilling();
             setPlans(data.plans || []);
             setSubscription(data.subscription || null);
+            setCheckout(data.checkout || null);
             setEffectivePlan(data.effectivePlan || null);
             setUsage(data.usage || null);
         } catch (err: unknown) {
@@ -131,6 +142,20 @@ export default function BillingPage() {
             );
         } finally {
             setCancelling(false);
+        }
+    };
+
+    const handleDowngrade = async () => {
+        setChanging(true);
+        setError(null);
+        try {
+            const result = await api.changeSubscription("STARTER");
+            setSuccessMessage(result.message);
+            await loadBilling();
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : "Failed to change plan");
+        } finally {
+            setChanging(false);
         }
     };
 
@@ -179,15 +204,13 @@ export default function BillingPage() {
                         {subscription?.status === "ACTIVE" && (
                             <p>
                                 Renews on {formatDate(subscription.currentPeriodEnd)}.
-                                Paying again for the same plan extends your billing period.
                             </p>
                         )}
                         {subscription?.status === "CANCELLED" &&
                             subscription.accessUntil && (
                                 <p>
-                                    Cancelled. Paid access continues until{" "}
-                                    {formatDate(subscription.accessUntil)}, then you’ll
-                                    move to Free.
+                                    Auto-renewal is off. Paid access continues until{" "}
+                                    {formatDate(subscription.accessUntil)}.
                                 </p>
                             )}
                         {(!subscription || subscription.status === "EXPIRED") && (
@@ -224,7 +247,7 @@ export default function BillingPage() {
                                 type="button"
                                 variant="outline"
                                 className="rounded-xl"
-                                disabled={cancelling}
+                                disabled={cancelling || changing}
                                 onClick={() => setShowCancelDialog(true)}
                             >
                                 Cancel plan
@@ -297,16 +320,14 @@ export default function BillingPage() {
                 </div>
             ) : (
                 <div className="grid gap-4 md:grid-cols-3">
-                    {subscription?.status==="ACTIVE" && <button className="md:col-span-3 underline" onClick={async()=>{
-                        const planId=subscription.planId==="PRO"?"STARTER":"PRO";
-                        if(!window.confirm("Change to "+planId+"? If immediate adjustment is unavailable, your current plan will end at renewal and you must authorize the new plan."))return;
-                        const r=await fetch("/api/billing/change",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({planId})});
-                        const result=await r.json();
-                        window.alert(result.message||result.error);
-                        window.location.reload();
-                    }}>Change subscription</button>}
                     {plans.map((plan) => {
                         const current = isCurrentPlan(plan.id);
+                        const paidPlanId = plan.id === "FREE" ? null : plan.id;
+                        const canCheckout = paidPlanId && checkout?.planIds.includes(paidPlanId);
+                        const upgrade = paidPlanId === "PRO" && checkout?.replaceStarter === true;
+                        const resume = paidPlanId === checkout?.pendingPlanId;
+                        const downgrade = paidPlanId === "STARTER" &&
+                            subscription?.planId === "PRO" && subscription.status === "ACTIVE";
                         return (
                             <Card
                                 key={plan.id}
@@ -359,15 +380,22 @@ export default function BillingPage() {
                                         ))}
                                     </ul>
 
-                                    {plan.isPaid ? (
+                                    {paidPlanId && canCheckout ? (
                                         <RazorpayCheckout
-                                            planId={plan.id as PaidPlanId}
+                                            planId={paidPlanId}
+                                            starterUpgrade={upgrade ? {
+                                                price: formatPlanPrice(plan),
+                                                paidThrough: subscription?.currentPeriodEnd
+                                                    ? formatDate(subscription.currentPeriodEnd)
+                                                    : undefined,
+                                            } : undefined}
                                             description={`Pagewise ${plan.name} plan`}
                                             label={
-                                                current
-                                                    ? `Renew ${formatPlanPrice(plan)}`
-                                                    : `Subscribe ${formatPlanPrice(plan)}`
+                                                upgrade ? `Upgrade to Pro · ${formatPlanPrice(plan)}` :
+                                                    resume ? `Resume ${plan.name} checkout` :
+                                                        `Subscribe ${formatPlanPrice(plan)}`
                                             }
+                                            disabled={cancelling || changing}
                                             className="w-full rounded-xl"
                                             prefill={{
                                                 name: session?.user?.name || undefined,
@@ -380,16 +408,55 @@ export default function BillingPage() {
                                                 );
                                                 await loadBilling();
                                             }}
-                                            onError={(message) => setError(message)}
+                                            onDismiss={() => void loadBilling()}
                                         />
+                                    ) : downgrade ? (
+                                        <Dialog>
+                                            <DialogTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    className="w-full rounded-xl"
+                                                    disabled={cancelling || changing}
+                                                >
+                                                    Switch at renewal
+                                                </Button>
+                                            </DialogTrigger>
+                                            <DialogContent className="w-[calc(100%-2rem)] max-w-md">
+                                                <DialogHeader className="pr-5 text-left">
+                                                    <DialogTitle>Switch to Starter at renewal?</DialogTitle>
+                                                    <DialogDescription>
+                                                        This turns off Pro auto-renewal. You’ll keep Pro
+                                                        until {formatDate(subscription.currentPeriodEnd)} and
+                                                        can subscribe to Starter then.
+                                                    </DialogDescription>
+                                                </DialogHeader>
+                                                <DialogFooter className="gap-2 sm:space-x-0">
+                                                    <DialogClose asChild>
+                                                        <Button type="button" variant="outline" className="rounded-xl">
+                                                            Keep Pro
+                                                        </Button>
+                                                    </DialogClose>
+                                                    <DialogClose asChild>
+                                                        <Button
+                                                            type="button"
+                                                            className="rounded-xl"
+                                                            onClick={() => void handleDowngrade()}
+                                                        >
+                                                            Turn off auto-renewal
+                                                        </Button>
+                                                    </DialogClose>
+                                                </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
                                     ) : (
                                         <Button
                                             type="button"
                                             variant="outline"
                                             className="w-full rounded-xl"
-                                            disabled={current}
+                                            disabled={current || !!paidPlanId}
                                         >
-                                            {current ? "Current plan" : "Included free"}
+                                            {current ? "Current plan" : paidPlanId ? "Checkout unavailable" : "Included free"}
                                         </Button>
                                     )}
                                 </CardContent>

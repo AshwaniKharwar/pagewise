@@ -3,6 +3,16 @@
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import type { PaidPlanId } from "@/lib/plans";
 
@@ -11,6 +21,7 @@ type RazorpayCheckoutProps = {
     currency?: string;
     description?: string;
     label?: string;
+    starterUpgrade?: { price: string; paidThrough?: string };
     name?: string;
     prefill?: {
         name?: string;
@@ -108,6 +119,7 @@ export function RazorpayCheckout({
     planId,
     description = "Pagewise monthly subscription",
     label = "Subscribe",
+    starterUpgrade,
     name = "Pagewise",
     prefill,
     onSuccess,
@@ -117,6 +129,7 @@ export function RazorpayCheckout({
     disabled = false,
 }: RazorpayCheckoutProps) {
     const [loading, setLoading] = useState(false);
+    const [showUpgrade, setShowUpgrade] = useState(false);
     const [status, setStatus] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -132,7 +145,7 @@ export function RazorpayCheckout({
                 throw new Error("Razorpay checkout is unavailable");
             }
 
-            const order = await api.createOrder({ planId });
+            const order = await api.createOrder({ planId, replaceStarter: !!starterUpgrade });
 
             if (!order?.subscription_id) {
                 throw new Error("Failed to create monthly subscription");
@@ -202,23 +215,73 @@ export function RazorpayCheckout({
         }
     };
 
+    const checkoutButton = (
+        <Button
+            type="button"
+            onClick={starterUpgrade ? undefined : handlePay}
+            disabled={loading || disabled}
+            className={className}
+        >
+            {loading ? (
+                <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Processing...
+                </>
+            ) : (
+                label
+            )}
+        </Button>
+    );
+
     return (
         <div className="space-y-2">
-            <Button
-                type="button"
-                onClick={handlePay}
-                disabled={loading || disabled}
-                className={className}
-            >
-                {loading ? (
-                    <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Processing...
-                    </>
-                ) : (
-                    label
-                )}
-            </Button>
+            {starterUpgrade ? (
+                <Dialog open={showUpgrade} onOpenChange={setShowUpgrade}>
+                    <DialogTrigger asChild>{checkoutButton}</DialogTrigger>
+                    <DialogContent className="w-[calc(100%-2rem)] max-w-md gap-5">
+                        <DialogHeader className="pr-5 text-left">
+                            <DialogTitle className="text-xl">Upgrade to Pro</DialogTitle>
+                            <DialogDescription>
+                                Pro starts as soon as Razorpay verifies your payment.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <div className="rounded-xl border border-border bg-secondary p-4">
+                            <div className="flex items-baseline justify-between gap-4">
+                                <span className="text-sm font-medium">Due today</span>
+                                <span className="text-2xl font-semibold tabular-nums">
+                                    {starterUpgrade.price}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Billed monthly. No Starter credit applies.
+                            </p>
+                        </div>
+                        <p className="text-sm leading-relaxed text-muted-foreground">
+                            Continuing turns off Starter auto-renewal. If you leave
+                            checkout without paying, you’ll keep Starter access until{" "}
+                            {starterUpgrade.paidThrough || "the end of your paid period"}.
+                        </p>
+                        <DialogFooter className="gap-2 sm:space-x-0">
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline" className="rounded-xl">
+                                    Go back
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="button"
+                                className="rounded-xl"
+                                disabled={loading || disabled}
+                                onClick={() => {
+                                    setShowUpgrade(false);
+                                    void handlePay();
+                                }}
+                            >
+                                Continue to Razorpay
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            ) : checkoutButton}
             {status && (
                 <p className="text-sm text-emerald-700 dark:text-emerald-400">{status}</p>
             )}

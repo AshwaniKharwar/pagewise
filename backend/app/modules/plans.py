@@ -34,7 +34,8 @@ async def free_cycle(uid, c=None, at=None):
 async def entitlement(uid, c=None):
     sub = await one(
         """select * from subscriptions where owner=:i and starts<=now() and
-    ((status in ('ACTIVE','CANCELLED') and ends>now()) or (status='FAILED' and ends+interval '3 days'>now())) order by starts desc limit 1""",
+    ((status in ('ACTIVE','CANCELLED','RETIRED') and ends>now()) or (status='FAILED' and ends+interval '3 days'>now()))
+    order by (status='RETIRED'),starts desc limit 1""",
         c,
         i=uid,
     )
