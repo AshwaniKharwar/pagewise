@@ -3,6 +3,7 @@ gha-creds-*.json
 gha-kubeconfig-*
 
 .local/
+.vercel/
 .DS_Store
 *.tsbuildinfo
 .venv/

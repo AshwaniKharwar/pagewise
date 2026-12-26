@@ -1,0 +1,9 @@
+**/.env
+**/.env.*
+**/.storage/
+**/.coverage*
+**/.pytest_cache/
+**/.ruff_cache/
+**/*.tsbuildinfo
+frontend/public/docs.txt
+/.local/

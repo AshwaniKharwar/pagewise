@@ -6,7 +6,9 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [
-        { source: "/api/:path*", destination: `${fastapi.origin}/api/:path*` },
+        ...(process.env.VERCEL === "1"
+          ? [{ source: "/api/widget/widget.js", destination: "/widget.js" }]
+          : [{ source: "/api/:path*", destination: `${fastapi.origin}/api/:path*` }]),
         { source: "/docs/raw", destination: "/docs.txt" },
       ],
     };

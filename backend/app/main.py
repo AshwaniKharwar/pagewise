@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -15,11 +16,14 @@ from app.modules import admin, auth, billing, bots, chat, knowledge, live, stora
 async def lifespan(app):
     async with asyncio.TaskGroup() as tg:
         task = tg.create_task(live.listener())
-        timer = tg.create_task(live.deadlines())
+        timer = None
+        if os.getenv("PAGEWISE_WORKER_DEADLINES") != "1":
+            timer = tg.create_task(live.deadlines())
         try:
             yield
         finally:
-            timer.cancel()
+            if timer is not None:
+                timer.cancel()
             task.cancel()
 
 

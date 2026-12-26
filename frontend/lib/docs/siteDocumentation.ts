@@ -1,6 +1,8 @@
+import { SITE_URL } from "../seo";
+
 export const SUPPORT_EMAIL = "contact@botwebai.com";
 export const WIDGET_EMBED_REFERENCE =
-  '<script src="https://botwebai.com/api/widget/widget.js" data-bot="YOUR_BOT_SLUG" data-api-key="YOUR_WIDGET_KEY"></script>';
+  `<script src="${SITE_URL}/api/widget/widget.js" data-bot="YOUR_BOT_SLUG" data-api-key="YOUR_WIDGET_KEY"></script>`;
 
 export type DocSection = {
   id: string;

@@ -1,8 +1,9 @@
 import asyncio
 import logging
+import os
 
 from app.db import query
-from app.modules import rag, storage
+from app.modules import live, rag, storage
 from app.modules.billing import maintain
 
 
@@ -25,5 +26,12 @@ async def run():
         await asyncio.sleep(2)
 
 
+async def main():
+    async with asyncio.TaskGroup() as tg:
+        if os.getenv("PAGEWISE_WORKER_DEADLINES") == "1":
+            tg.create_task(live.deadlines())
+        await run()
+
+
 if __name__ == "__main__":
-    asyncio.run(run())
+    asyncio.run(main())
