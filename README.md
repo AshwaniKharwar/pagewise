@@ -2,6 +2,12 @@
 
 Pagewise lets you turn your website and support documents into an AI assistant for your customers. Import pages and documents such as FAQs, product guides, and policies, then share a chat link or embed a chat widget on your site. When a visitor asks a question, Pagewise searches the assistant's indexed content and uses the relevant passages to generate a reply. If it can't find the information, it can show the contact options you've configured.
 
+## Production
+
+Use the live site to create an assistant, import knowledge, and test the chat widget. [Open Pagewise](https://pagewise.ashwanikharwar.dev)
+
+Vercel hosts the Next.js frontend, FastAPI backend, and Python worker in one project. [Deployment guide](docs/vercel-deployment.md)
+
 ## Using Pagewise
 
 1. Sign up and select **Create Assistant** in the dashboard. Give it a name, choose a default language, and set instructions for its tone and scope.
